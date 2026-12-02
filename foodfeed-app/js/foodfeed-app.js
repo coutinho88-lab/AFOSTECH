@@ -5,6 +5,7 @@
 
 const AppState = {
   isBackendOnline: false,
+  isInternetOnline: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
   apiBase: '',
   authToken: null,
   appUser: null,
@@ -81,23 +82,37 @@ function resolveMediaUrl(url) {
 
 async function detectBackendBase() {
   if (AppState.apiBase) return AppState.apiBase;
+
+  let customBase = '';
+  try {
+    customBase = (localStorage.getItem('afostech_custom_api_base') || '').trim().replace(/\/+$/, '');
+  } catch (e) {}
+
   const host = window.location.hostname;
-  const isLocalHost = !isHttpOrigin() || host === 'localhost' || host === '127.0.0.1';
-  if (!isLocalHost) return '';
+  const hints = (typeof window !== 'undefined' && window.__AFOSTECH_DOWNLOAD_HINTS__) || null;
+  const isLocalContext = !isHttpOrigin() || host === 'localhost' || host === '127.0.0.1' || /^192\.168\.|^10\./.test(host);
 
   const checkHealth = async (base) => {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 500);
+    const timer = setTimeout(() => ctrl.abort(), 700);
     try {
       const resp = await fetch(base + '/api/health', { signal: ctrl.signal });
       if (!resp.ok) throw new Error('bad status');
       const data = await resp.json();
-      if (data && data.status === 'ok') return base;
+      if (data && (data.ok === true || data.status === 'ok')) return base;
     } finally {
       clearTimeout(timer);
     }
     throw new Error('unavailable');
   };
+
+  if (customBase) {
+    try {
+      const matched = await checkHealth(customBase);
+      AppState.apiBase = matched;
+      return matched;
+    } catch (e) {}
+  }
 
   if (isHttpOrigin()) {
     try {
@@ -106,8 +121,18 @@ async function detectBackendBase() {
     } catch (e) {}
   }
 
+  if (!isLocalContext && !hints) return '';
+
+  const candidates = [...new Set([
+    ...((hints && Array.isArray(hints.candidates)) ? hints.candidates : []),
+    'http://127.0.0.1:3001',
+    'http://localhost:3001',
+    'http://127.0.0.1:3000',
+    'http://localhost:3000'
+  ].filter(Boolean))];
+
   try {
-    const winner = await Promise.any(['http://127.0.0.1:3001', 'http://127.0.0.1:3000'].map(checkHealth));
+    const winner = await Promise.any(candidates.map(checkHealth));
     AppState.apiBase = winner;
     return winner;
   } catch (e) {
@@ -116,9 +141,13 @@ async function detectBackendBase() {
 }
 
 function getMainPortalUrl() {
-  if (window.location.pathname.includes('/foodfeed-app')) return '../index.html';
-  if (!isHttpOrigin()) return '../AFOSTECH/index.html';
   if (AppState.apiBase) return AppState.apiBase + (AppState.apiBase.endsWith(':3000') ? '/index.html' : '/portal/');
+  if (window.location.pathname.includes('/foodfeed-app')) return '../index.html';
+  const hints = (typeof window !== 'undefined' && window.__AFOSTECH_DOWNLOAD_HINTS__) || null;
+  if (!isHttpOrigin()) {
+    if (hints && AppState.isInternetOnline && hints.portalWebUrl) return hints.portalWebUrl;
+    return hints ? 'https://coutinho88-lab.github.io/AFOSTECH/' : '../AFOSTECH/index.html';
+  }
   if (AppState.isBackendOnline || window.location.port === '3001') return '/portal/';
   return '../AFOSTECH/index.html';
 }
@@ -298,6 +327,9 @@ async function bootstrapAppData() {
       AppState.competitions = data.competitions || [];
       AppState.upvotedIds = new Set(data.upvotedIds || []);
       AppState.messages = data.messages || [];
+      const portalLink = document.getElementById('openMainPortalLink');
+      if (portalLink) portalLink.href = getMainPortalUrl();
+      await flushOfflineSyncQueue();
       syncAllUI();
       return;
     } catch (err) {
@@ -381,6 +413,7 @@ function saveOfflineStorage() {
 
 function syncAllUI() {
   AppState.canAccessMemberSections = Boolean(AppState.appUser && AppState.appUser.canSubmitAFOSTECH);
+  updateNetworkStatusUI();
   syncNavigationVisibility();
   updateHeaderProfileFrame();
   populateAppSelects();
@@ -1012,6 +1045,7 @@ async function addFeedComment(postId, event) {
     text
   });
   saveOfflineStorage();
+  enqueueOfflineAction({ type: 'comment', postId, payload: { authorName, authorProfession, text } });
   renderFeed();
   const drawer = document.getElementById(`comments-section-${postId}`);
   if (drawer) drawer.style.display = 'block';
@@ -1178,6 +1212,7 @@ async function handleCreateFeedPostSubmit(e) {
     comments: []
   });
   saveOfflineStorage();
+  enqueueOfflineAction({ type: 'post', payload });
   document.getElementById('createFeedPostForm').reset();
   clearFeedMediaPreview();
   closeModal();
@@ -1816,6 +1851,7 @@ async function handleMarketplaceCartCheckout(e) {
     }
 
     // Offline local checkout fallback
+    const ordersBeforeClear = AppState.cart.map(c => ({ projectId: c.projectId, tier: c.tier, quantity: c.quantity }));
     AppState.cart.forEach((item, idx) => {
       const line = resolveCartLinePricing(item, buyerCountry, idx === 0);
       AppState.marketplaceOrders.unshift({
@@ -1840,9 +1876,19 @@ async function handleMarketplaceCartCheckout(e) {
     AppState.cart = [];
     saveMarketplaceCart();
     saveOfflineStorage();
+    enqueueOfflineAction({
+      type: 'cartCheckout',
+      payload: {
+        buyerName,
+        buyerEmail,
+        buyerCountry,
+        buyerCity,
+        items: ordersBeforeClear
+      }
+    });
     closeModal();
     renderMarketplaceView();
-    showToast('✅ Cart orders confirmed locally!');
+    showToast('✅ Cart orders saved! They will auto-sync when backend is connected.');
   } catch (err) {
     showToast('⚠️ ' + err.message);
   } finally {
@@ -2865,6 +2911,7 @@ function isStandaloneMode() {
 
 function registerServiceWorkerAndInstallHooks() {
   AppState.isAppInstalled = isStandaloneMode();
+  AppState.isInternetOnline = typeof navigator !== 'undefined' ? navigator.onLine !== false : true;
 
   if (isHttpOrigin() && typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.register) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -2883,9 +2930,162 @@ function registerServiceWorkerAndInstallHooks() {
       syncInstallUI();
       showToast('✅ AFOSTECH Food Feed App installed!');
     });
+
+    window.addEventListener('online', async () => {
+      AppState.isInternetOnline = true;
+      updateNetworkStatusUI();
+      showToast('🌐 Internet connection restored! Syncing live feed...');
+      await bootstrapAppData();
+    });
+
+    window.addEventListener('offline', () => {
+      AppState.isInternetOnline = false;
+      updateNetworkStatusUI();
+      showToast('📴 Offline mode — changes are saved locally until reconnected.');
+    });
   }
 
   syncInstallUI();
+  updateNetworkStatusUI();
+}
+
+function getOfflineSyncQueue() {
+  try {
+    const raw = localStorage.getItem('afostech_sync_queue');
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function enqueueOfflineAction(action) {
+  try {
+    const q = getOfflineSyncQueue();
+    q.push({ ...action, queuedAt: new Date().toISOString() });
+    localStorage.setItem('afostech_sync_queue', JSON.stringify(q));
+    updateNetworkStatusUI();
+  } catch (e) {}
+}
+
+async function flushOfflineSyncQueue() {
+  const queue = getOfflineSyncQueue();
+  if (!queue.length || !AppState.isBackendOnline) return;
+  const remaining = [];
+  let syncedCount = 0;
+
+  for (const item of queue) {
+    try {
+      if (item.type === 'post' && AppState.authToken) {
+        await apiRequest('/api/feed/posts', { method: 'POST', body: JSON.stringify(item.payload) });
+        syncedCount++;
+      } else if (item.type === 'comment') {
+        await apiRequest(`/api/feed/posts/${item.postId}/comments`, { method: 'POST', body: JSON.stringify(item.payload) });
+        syncedCount++;
+      } else if (item.type === 'cartCheckout') {
+        await apiRequest('/api/marketplace/cart/checkout', { method: 'POST', body: JSON.stringify(item.payload) });
+        syncedCount++;
+      } else {
+        remaining.push(item);
+      }
+    } catch (e) {
+      if (!e.status || e.status >= 500) remaining.push(item);
+    }
+  }
+
+  try {
+    localStorage.setItem('afostech_sync_queue', JSON.stringify(remaining));
+  } catch (e) {}
+
+  if (syncedCount > 0) {
+    const refreshed = await apiRequest('/api/app/bootstrap').catch(() => null);
+    if (refreshed) {
+      AppState.feedPosts = refreshed.feedPosts || AppState.feedPosts;
+      AppState.marketplaceOrders = refreshed.marketplaceOrders || AppState.marketplaceOrders;
+    }
+    showToast(`🔄 Synced ${syncedCount} offline action${syncedCount === 1 ? '' : 's'} to live server!`);
+  }
+}
+
+function updateNetworkStatusUI() {
+  const pill = document.getElementById('feedConnectionStatusPill');
+  const drawerText = document.getElementById('drawerNetStatusText');
+  const online = typeof navigator !== 'undefined' ? (navigator.onLine !== false) : AppState.isInternetOnline;
+  AppState.isInternetOnline = online;
+  const pending = getOfflineSyncQueue().length;
+
+  let label = '🟡 Local Offline Mode';
+  let cls = 'offline';
+  if (AppState.isBackendOnline && online) {
+    label = '🟢 Live Online & Synced';
+    cls = 'live';
+  } else if (online) {
+    label = pending ? `🌐 Online (${pending} queued)` : '🌐 Online • Local Data';
+    cls = 'live';
+  }
+
+  if (pill) {
+    pill.textContent = label;
+    pill.className = `feed-badge-note status-btn ${cls}`;
+  }
+  if (drawerText) {
+    drawerText.textContent = AppState.isBackendOnline ? 'Online & Live Synced' : (online ? 'Online • Configure Sync' : 'Offline Mode');
+  }
+}
+
+function openNetworkSyncModal() {
+  const card = document.getElementById('networkSyncStatusCard');
+  const input = document.getElementById('customBackendUrlInput');
+  let customUrl = '';
+  try { customUrl = localStorage.getItem('afostech_custom_api_base') || ''; } catch (e) {}
+  if (input) input.value = customUrl;
+
+  const online = typeof navigator !== 'undefined' ? (navigator.onLine !== false) : AppState.isInternetOnline;
+  const pending = getOfflineSyncQueue().length;
+  const activeServer = AppState.isBackendOnline ? (AppState.apiBase || window.location.origin) : 'Not connected (using offline bundle + localStorage)';
+
+  if (card) {
+    card.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:0.82rem;">
+        <div><strong>Internet Status:</strong> ${online ? '<span style="color:#059669;font-weight:800;">🟢 Connected Online</span>' : '<span style="color:#d97706;font-weight:800;">📴 Offline</span>'}</div>
+        <div><strong>Live Backend Sync:</strong> <span style="word-break:break-all;">${escapeHtml(activeServer)}</span></div>
+        <div><strong>Pending Offline Queue:</strong> ${pending} item${pending === 1 ? '' : 's'} waiting to sync</div>
+      </div>
+    `;
+  }
+
+  const m = document.getElementById('networkSyncModal');
+  if (m) { m.classList.add('active'); document.body.style.overflow = 'hidden'; }
+}
+
+async function saveCustomBackendUrl(e) {
+  e.preventDefault();
+  const val = (document.getElementById('customBackendUrlInput')?.value || '').trim().replace(/\/+$/, '');
+  try {
+    if (val) localStorage.setItem('afostech_custom_api_base', val);
+    else localStorage.removeItem('afostech_custom_api_base');
+  } catch (err) {}
+  AppState.apiBase = '';
+  await reconnectAndSyncApp();
+}
+
+async function clearCustomBackendUrl() {
+  try { localStorage.removeItem('afostech_custom_api_base'); } catch (e) {}
+  const input = document.getElementById('customBackendUrlInput');
+  if (input) input.value = '';
+  AppState.apiBase = '';
+  await reconnectAndSyncApp();
+}
+
+async function reconnectAndSyncApp() {
+  AppState.apiBase = '';
+  await bootstrapAppData();
+  openNetworkSyncModal();
+  if (AppState.isBackendOnline) {
+    showToast('✅ Connected to live AFOSTECH backend & synced!');
+  } else {
+    showToast('⚠️ Could not reach live backend URL. Continuing cleanly in local mode.');
+  }
 }
 
 function syncInstallUI() {
@@ -2984,19 +3184,40 @@ async function downloadPortableFeedApp() {
     // Static / GitHub Pages client-side single-file bundler from clean index.html template
     const idxResp = await fetch('index.html');
     let html = idxResp.ok ? await idxResp.text() : ('<!DOCTYPE html>\n' + document.documentElement.outerHTML);
+    html = html.replace(/<link[^>]*rel="manifest"[^>]*>\s*/i, () => '');
+
+    const hints = {
+      downloadedFrom: isHttpOrigin() ? window.location.origin : '',
+      candidates: [...new Set([
+        ...(isHttpOrigin() ? [window.location.origin] : []),
+        ...(AppState.apiBase ? [AppState.apiBase] : []),
+        'http://localhost:3001',
+        'http://127.0.0.1:3001',
+        'http://localhost:3000',
+        'http://127.0.0.1:3000'
+      ])],
+      portalWebUrl: 'https://coutinho88-lab.github.io/AFOSTECH/'
+    };
+    const hintsTag = '<script>window.__AFOSTECH_DOWNLOAD_HINTS__ = ' + JSON.stringify(hints).replace(/</g, '\\u003c') + ';<' + '/script>';
+    html = html.replace(/<\/head>/i, () => `  ${hintsTag}\n</head>`);
+
     const cssResp = await fetch('css/app-mobile.css');
     if (cssResp.ok) {
-      const css = await cssResp.text();
-      html = html.replace(/<link[^>]*href="css\/app-mobile\.css"[^>]*>/i, `<style>\n${css}\n</style>`);
+      const css = (await cssResp.text()).replace(/<\/style>/gi, '<\\/style>');
+      html = html.replace(/<link[^>]*href="css\/app-mobile\.css"[^>]*>/i, () => `<style>\n${css}\n</style>`);
     }
 
+    const closeScriptRe = new RegExp('<' + '/script', 'gi');
     const scripts = ['js/feed-data.js', 'js/marketplace-data.js', 'js/afostech-data.js', 'js/foodfeed-app.js'];
     for (const s of scripts) {
       const sResp = await fetch(s);
       if (sResp.ok) {
-        const js = (await sResp.text()).replace(/<\/script>/gi, '<\\/script>');
+        const js = (await sResp.text()).replace(closeScriptRe, '<' + '\\/script');
         const esc = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        html = html.replace(new RegExp(`<script[^>]*src="${esc}"[^>]*>\\s*<\\/script>`, 'i'), `<script>\n${js}\n</script>`);
+        html = html.replace(
+          new RegExp(`<script[^>]*src="${esc}"[^>]*>\\s*<` + `/script>`, 'i'),
+          () => `<script>\n${js}\n<` + `/script>`
+        );
       }
     }
 

@@ -452,6 +452,7 @@ function applyCorsHeaders(req, res) {
   } else {
     res.setHeader('Access-Control-Allow-Origin', '*');
   }
+  res.setHeader('Access-Control-Allow-Private-Network', 'true');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Vary', 'Origin');
@@ -550,7 +551,7 @@ function serveStaticFile(res, baseDir, relPath) {
   return true;
 }
 
-function buildPortableFoodFeedHtml() {
+function buildPortableFoodFeedHtml(req = null) {
   const feedDir = fs.existsSync(path.join(FOODFEED_SIBLING_DIR, 'index.html'))
     ? FOODFEED_SIBLING_DIR
     : path.join(ROOT_DIR, 'foodfeed-app');
@@ -558,20 +559,41 @@ function buildPortableFoodFeedHtml() {
   if (!fs.existsSync(indexPath)) return null;
 
   let html = fs.readFileSync(indexPath, 'utf8');
-  html = html.replace(/<link[^>]*rel="manifest"[^>]*>\s*/i, '');
+  html = html.replace(/<link[^>]*rel="manifest"[^>]*>\s*/i, () => '');
+
+  const hostHeader = req && req.headers && req.headers.host ? `http://${req.headers.host}` : '';
+  const hints = {
+    downloadedFrom: hostHeader,
+    candidates: [...new Set([
+      ...(hostHeader ? [hostHeader] : []),
+      ...getLanUrls(3001),
+      ...getLanUrls(3000),
+      'http://localhost:3001',
+      'http://127.0.0.1:3001',
+      'http://localhost:3000',
+      'http://127.0.0.1:3000'
+    ])],
+    portalWebUrl: 'https://coutinho88-lab.github.io/AFOSTECH/'
+  };
+  const hintsScript = `<script>window.__AFOSTECH_DOWNLOAD_HINTS__ = ${JSON.stringify(hints).replace(/</g, '\\u003c')};</script>`;
+  html = html.replace(/<\/head>/i, () => `  ${hintsScript}\n</head>`);
 
   const cssPath = path.join(feedDir, 'css', 'app-mobile.css');
   if (fs.existsSync(cssPath)) {
-    const css = fs.readFileSync(cssPath, 'utf8');
-    html = html.replace(/<link[^>]*href="css\/app-mobile\.css"[^>]*>/i, `<style>\n${css}\n</style>`);
+    const css = fs.readFileSync(cssPath, 'utf8').replace(/<\/style>/gi, '<\\/style>');
+    html = html.replace(/<link[^>]*href="css\/app-mobile\.css"[^>]*>/i, () => `<style>\n${css}\n</style>`);
   }
 
+  const closeScriptRe = new RegExp('<' + '/script', 'gi');
   for (const scriptRel of ['js/feed-data.js', 'js/marketplace-data.js', 'js/afostech-data.js', 'js/foodfeed-app.js']) {
     const scriptPath = path.join(feedDir, scriptRel);
     if (fs.existsSync(scriptPath)) {
-      const js = fs.readFileSync(scriptPath, 'utf8').replace(/<\/script>/gi, '<\\/script>');
+      const js = fs.readFileSync(scriptPath, 'utf8').replace(closeScriptRe, '<' + '\\/script');
       const escaped = scriptRel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      html = html.replace(new RegExp(`<script[^>]*src="${escaped}"[^>]*>\\s*<\\/script>`, 'i'), `<script>\n${js}\n</script>`);
+      html = html.replace(
+        new RegExp(`<script[^>]*src="${escaped}"[^>]*>\\s*<` + `/script>`, 'i'),
+        () => `<script>\n${js}\n<` + `/script>`
+      );
     }
   }
 
@@ -726,7 +748,7 @@ function createAppServer(options = {}) {
           theses: db.prepare('SELECT COUNT(*) AS c FROM theses').get().c,
           partnershipRequests: db.prepare('SELECT COUNT(*) AS c FROM partnership_requests').get().c
         };
-        return sendJson(res, 200, { ok: true, db: 'sqlite', app: options.primaryApp || 'portal', counts }, {
+        return sendJson(res, 200, { ok: true, status: 'ok', db: 'sqlite', app: options.primaryApp || 'portal', counts }, {
           'Access-Control-Allow-Origin': '*'
         });
       }
@@ -1826,7 +1848,7 @@ function createAppServer(options = {}) {
       }
 
       if (pathname === '/api/app/download' && method === 'GET') {
-        const portableHtml = buildPortableFoodFeedHtml();
+        const portableHtml = buildPortableFoodFeedHtml(req);
         if (!portableHtml) {
           return sendJson(res, 404, { error: 'Food Feed App bundle not found on server.' });
         }

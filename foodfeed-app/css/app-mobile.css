@@ -2076,6 +2076,29 @@ button, input, select, textarea {
   margin-top: 4px;
 }
 
+.feed-badge-note.status-btn {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--slate-dark);
+  border-radius: 9999px;
+  padding: 3px 10px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.feed-badge-note.status-btn.live {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.feed-badge-note.status-btn.offline {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
 .toast {
   background: var(--navy);
   color: #ffffff;

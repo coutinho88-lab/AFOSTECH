@@ -76,7 +76,7 @@ async function detectPortalBackendBase() {
       const resp = await fetch(base + '/api/health', { signal: ctrl.signal });
       if (!resp.ok) throw new Error('bad status');
       const data = await resp.json();
-      if (data && data.status === 'ok') return base;
+      if (data && (data.ok === true || data.status === 'ok')) return base;
     } finally {
       clearTimeout(timer);
     }
@@ -3568,7 +3568,7 @@ async function probeUrlOk(url, timeoutMs = 600) {
     clearTimeout(timer);
     if (!resp.ok) return false;
     const data = await resp.json().catch(() => null);
-    return Boolean(data && data.status === 'ok');
+    return Boolean(data && (data.ok === true || data.status === 'ok'));
   } catch (e) {
     return false;
   }
