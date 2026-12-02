@@ -472,4 +472,25 @@ test('Phone App supports public account creation, profile editing, feed media+ca
   assert.ok((dlRes.headers.get('content-disposition') || '').includes('AFOSTECH-FoodFeed-App.html'));
   const dlHtml = await dlRes.text();
   assert.ok(dlHtml.includes('bootstrapAppData') && dlHtml.includes('data:image/png;base64,'));
+
+  // 6. Verify Marketplace Shopping Cart multi-item checkout
+  const cartRes = await api('/api/marketplace/cart/checkout', {
+    method: 'POST',
+    token: linkedToken,
+    body: JSON.stringify({
+      buyerName: 'Chef Maya Patel',
+      buyerEmail: 'maya.patel@kitchenlab.org',
+      buyerCountry: 'Kenya',
+      buyerCity: 'Nairobi',
+      items: [
+        { projectId: appProjRes.json.project.id, tier: 'single', quantity: 2 },
+        { projectId: 'proj-1', tier: 'wholesale', quantity: 1 }
+      ]
+    })
+  });
+  assert.equal(cartRes.status, 201);
+  assert.equal(cartRes.json.orders.length, 2);
+  assert.equal(cartRes.json.summary.itemCount, 2);
+  assert.ok(cartRes.json.summary.studentPayoutUSD > 0);
+  assert.ok(cartRes.json.summary.afostechRevenueUSD > 0);
 });

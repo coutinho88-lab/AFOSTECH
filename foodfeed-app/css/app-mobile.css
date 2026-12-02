@@ -1946,6 +1946,136 @@ button, input, select, textarea {
   padding: 12px 14px;
 }
 
+/* Marketplace Cart UI */
+.mkt-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mkt-cart-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #0f172a;
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  padding: 10px 13px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mkt-cart-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: #10b981;
+  color: #064e3b;
+  font-size: 0.72rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mkt-cart-mini-bar {
+  margin-top: 10px;
+  padding: 9px 12px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #064e3b;
+}
+
+.mkt-card-cart-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.mkt-add-cart-btn {
+  flex: 1;
+  background: #f0fdf4;
+  color: #047857;
+  border: 1.5px solid #a7f3d0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mkt-qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ecfdf5;
+  border: 1.5px solid #a7f3d0;
+  border-radius: 10px;
+  padding: 4px 8px;
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #064e3b;
+}
+
+.mkt-qty-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--navy);
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.cart-item-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+
+.cart-item-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.cart-item-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.cart-tier-select {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 3px 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #ffffff;
+  margin-top: 4px;
+}
+
 .toast {
   background: var(--navy);
   color: #ffffff;

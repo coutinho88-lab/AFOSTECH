@@ -1890,6 +1890,83 @@ function createAppServer(options = {}) {
         return sendJson(res, 201, { order });
       }
 
+      if (pathname === '/api/marketplace/cart/checkout' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const items = Array.isArray(body.items) ? body.items : [];
+        const buyerName = (body.buyerName || (currentAppUser && currentAppUser.name) || '').trim();
+        const buyerEmail = (body.buyerEmail || (currentAppUser && currentAppUser.email) || '').trim();
+        const buyerCountry = (body.buyerCountry || 'Kenya').trim();
+        const buyerCity = (body.buyerCity || '').trim();
+
+        if (!items.length) return sendJson(res, 400, { error: 'Cart is empty.' });
+        if (!buyerName || !buyerCity) {
+          return sendJson(res, 400, { error: 'Recipient name and delivery city are required.' });
+        }
+
+        const createdOrders = [];
+        let totalSubtotal = 0;
+        let totalShipping = 0;
+        let totalGrand = 0;
+        let totalStudentPayout = 0;
+        let totalConsortiumRevenue = 0;
+
+        for (let idx = 0; idx < items.length; idx++) {
+          const item = items[idx] || {};
+          const projectId = (item.projectId || '').trim();
+          const projectRow = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId);
+          if (!projectRow) {
+            return sendJson(res, 404, { error: `Product innovation not found (${projectId || 'unknown'}).` });
+          }
+          const quantity = Math.max(1, Number(item.quantity) || 1);
+          const requestedTier = item.tier === 'wholesale' ? 'wholesale' : 'single';
+          const comm = safeJsonParse(projectRow.commercial_json, null) || defaultCommercialForProject(projectRow);
+          const isCrossBorder = buyerCountry.toLowerCase() !== (comm.originCountry || 'Kenya').toLowerCase();
+          const effectiveTier = isCrossBorder ? 'wholesale' : requestedTier;
+          const unitPrice = effectiveTier === 'wholesale' ? Number(comm.wholesalePriceUSD || 40) : Number(comm.singlePriceUSD || 2.5);
+          const unitName = effectiveTier === 'wholesale' ? (comm.wholesaleUnit || 'Wholesale Carton') : (comm.singleUnit || 'Sample Pack');
+          const subtotal = Number((unitPrice * quantity).toFixed(2));
+          // Base shipping for consolidated order applies once, with per-item export handling if cross-border
+          const shipping = Number((isCrossBorder ? (idx === 0 ? 18 + quantity * 6 : quantity * 6) : (idx === 0 ? 3.5 : 0)).toFixed(2));
+          const total = Number((subtotal + shipping).toFixed(2));
+          const studentPayout = Number((subtotal * 0.85).toFixed(2));
+          const afostechRevenue = Number((subtotal * 0.15).toFixed(2));
+
+          const orderId = `AFOST-ORD-${Math.floor(1000 + Math.random() * 9000)}-${idx + 1}`;
+          const status = isCrossBorder ? 'Awaiting Cross-Border Export Dispatch' : 'Domestic Dispatch Scheduled (24h)';
+
+          db.prepare(`
+            INSERT INTO marketplace_orders (
+              id, project_id, product_name, buyer_name, buyer_email, buyer_city, buyer_country,
+              tier, quantity, unit_name, subtotal_usd, shipping_usd, total_usd,
+              student_payout_usd, afostech_revenue_usd, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            orderId, projectId, projectRow.title, buyerName, buyerEmail,
+            buyerCity, buyerCountry, effectiveTier, quantity, unitName,
+            subtotal, shipping, total, studentPayout, afostechRevenue, status
+          );
+
+          createdOrders.push(mapMarketplaceOrderRow(db.prepare('SELECT * FROM marketplace_orders WHERE id = ?').get(orderId)));
+          totalSubtotal += subtotal;
+          totalShipping += shipping;
+          totalGrand += total;
+          totalStudentPayout += studentPayout;
+          totalConsortiumRevenue += afostechRevenue;
+        }
+
+        return sendJson(res, 201, {
+          orders: createdOrders,
+          summary: {
+            itemCount: createdOrders.length,
+            subtotalUSD: Number(totalSubtotal.toFixed(2)),
+            shippingUSD: Number(totalShipping.toFixed(2)),
+            totalUSD: Number(totalGrand.toFixed(2)),
+            studentPayoutUSD: Number(totalStudentPayout.toFixed(2)),
+            afostechRevenueUSD: Number(totalConsortiumRevenue.toFixed(2))
+          }
+        });
+      }
+
       const cycleOrderMatch = pathname.match(/^\/api\/marketplace\/orders\/([^/]+)\/cycle$/);
       if (cycleOrderMatch && method === 'POST') {
         const orderId = cycleOrderMatch[1];

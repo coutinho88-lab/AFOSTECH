@@ -34,6 +34,7 @@ const AppState = {
   upvotedIds: new Set(),
   // Marketplace
   marketplaceOrders: [],
+  cart: [],
   activeTryProjectId: null,
   activeTryTier: 'single',
   activeTryQty: 1,
@@ -224,6 +225,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (portalLink) portalLink.href = getMainPortalUrl();
 
   registerServiceWorkerAndInstallHooks();
+  loadMarketplaceCart();
   setupAppEventListeners();
   await bootstrapAppData();
 
@@ -1247,6 +1249,7 @@ function renderMarketplaceView() {
 
   grid.innerHTML = list.map(p => {
     const comm = p.commercial || defaultCommercialForProject(p);
+    const inCartQty = AppState.cart.filter(c => c.projectId === p.id).reduce((s, c) => s + Number(c.quantity || 0), 0);
     return `
       <article class="app-card" id="mkt-card-${escapeHtml(p.id)}">
         <div class="app-card-img-wrap" onclick="openTryProductModal('${escapeHtml(p.id)}')">
@@ -1275,11 +1278,25 @@ function renderMarketplaceView() {
           ` : `
             <button type="button" class="btn-try-product" style="width:100%;" onclick="openTryProductModal('${escapeHtml(p.id)}')">🛒 Try Product / Order</button>
           `}
+          <div class="mkt-card-cart-row">
+            ${inCartQty > 0 ? `
+              <div class="mkt-qty-stepper" style="flex:1;justify-content:space-between;">
+                <button type="button" class="mkt-qty-btn" onclick="updateCartItemQtyByProduct('${escapeHtml(p.id)}', -1)">−</button>
+                <span>🛍️ ${inCartQty} in Cart</span>
+                <button type="button" class="mkt-qty-btn" onclick="updateCartItemQtyByProduct('${escapeHtml(p.id)}', 1)">+</button>
+              </div>
+              <button type="button" class="btn-outline compact-btn" onclick="openMarketplaceCartModal()">View Cart</button>
+            ` : `
+              <button type="button" class="mkt-add-cart-btn" onclick="addToMarketplaceCart('${escapeHtml(p.id)}', 'single', 1)">🛍️ + Add Sample</button>
+              <button type="button" class="mkt-add-cart-btn" style="background:#eff6ff;color:#0369a1;border-color:#bae6fd;" onclick="addToMarketplaceCart('${escapeHtml(p.id)}', 'wholesale', 1)">📦 + Box</button>
+            `}
+          </div>
         </div>
       </article>
     `;
   }).join('');
 
+  renderMarketplaceCartBadge();
   renderMarketplaceOrders();
 }
 
@@ -1500,6 +1517,337 @@ async function cycleOrderStatus(orderId) {
   o.status = list[(list.indexOf(o.status) + 1) % list.length];
   saveOfflineStorage();
   renderMarketplaceOrders();
+}
+
+// ============================================================================
+// MARKETPLACE SHOPPING CART (PERSISTENT + MULTI-ITEM CHECKOUT)
+// ============================================================================
+function loadMarketplaceCart() {
+  try {
+    const raw = localStorage.getItem('afostech_marketplace_cart');
+    AppState.cart = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(AppState.cart)) AppState.cart = [];
+  } catch (e) {
+    AppState.cart = [];
+  }
+  renderMarketplaceCartBadge();
+}
+
+function saveMarketplaceCart() {
+  try {
+    localStorage.setItem('afostech_marketplace_cart', JSON.stringify(AppState.cart || []));
+  } catch (e) {}
+  renderMarketplaceCartBadge();
+}
+
+function resolveCartLinePricing(item, buyerCountry = 'Kenya', isFirst = true) {
+  const project = AppState.projects.find(p => p.id === item.projectId) || {};
+  const comm = project.commercial || defaultCommercialForProject(project);
+  const originCountry = comm.originCountry || item.originCountry || 'Kenya';
+  const crossBorder = buyerCountry.toLowerCase() !== originCountry.toLowerCase();
+  const effectiveTier = crossBorder ? 'wholesale' : (item.tier === 'wholesale' ? 'wholesale' : 'single');
+  const unitPrice = effectiveTier === 'wholesale' ? Number(comm.wholesalePriceUSD || 40) : Number(comm.singlePriceUSD || 2.5);
+  const unitName = effectiveTier === 'wholesale' ? (comm.wholesaleUnit || 'Wholesale Carton') : (comm.singleUnit || 'Sample Pack');
+  const qty = Math.max(1, Number(item.quantity) || 1);
+  const subtotal = Number((unitPrice * qty).toFixed(2));
+  const shipping = Number((crossBorder ? ((isFirst ? 18 : 0) + qty * 6) : (isFirst ? 3.5 : 0)).toFixed(2));
+  return {
+    project,
+    comm,
+    originCountry,
+    crossBorder,
+    effectiveTier,
+    unitPrice,
+    unitName,
+    qty,
+    subtotal,
+    shipping,
+    total: Number((subtotal + shipping).toFixed(2)),
+    studentPayout: Number((subtotal * 0.85).toFixed(2)),
+    afostechRevenue: Number((subtotal * 0.15).toFixed(2))
+  };
+}
+
+function getCartTotals(buyerCountry = 'Kenya') {
+  const items = AppState.cart || [];
+  let subtotalUSD = 0;
+  let shippingUSD = 0;
+  let studentPayoutUSD = 0;
+  let afostechRevenueUSD = 0;
+  let totalItemsQty = 0;
+  let hasCrossBorderUpgrade = false;
+
+  items.forEach((item, idx) => {
+    const line = resolveCartLinePricing(item, buyerCountry, idx === 0);
+    subtotalUSD += line.subtotal;
+    shippingUSD += line.shipping;
+    studentPayoutUSD += line.studentPayout;
+    afostechRevenueUSD += line.afostechRevenue;
+    totalItemsQty += line.qty;
+    if (line.crossBorder && item.tier !== 'wholesale') hasCrossBorderUpgrade = true;
+  });
+
+  return {
+    lineCount: items.length,
+    totalItemsQty,
+    subtotalUSD: Number(subtotalUSD.toFixed(2)),
+    shippingUSD: Number(shippingUSD.toFixed(2)),
+    totalUSD: Number((subtotalUSD + shippingUSD).toFixed(2)),
+    studentPayoutUSD: Number(studentPayoutUSD.toFixed(2)),
+    afostechRevenueUSD: Number(afostechRevenueUSD.toFixed(2)),
+    hasCrossBorderUpgrade
+  };
+}
+
+function renderMarketplaceCartBadge() {
+  const badge = document.getElementById('mktCartCountBadge');
+  const miniBar = document.getElementById('mktCartMiniBar');
+  const miniSummary = document.getElementById('mktCartMiniSummary');
+  const modalCount = document.getElementById('cartModalItemCount');
+
+  const totals = getCartTotals('Kenya');
+  if (badge) badge.textContent = String(totals.totalItemsQty);
+  if (modalCount) modalCount.textContent = String(totals.totalItemsQty);
+  if (miniBar && miniSummary) {
+    if (totals.totalItemsQty > 0) {
+      miniBar.style.display = 'flex';
+      miniSummary.textContent = `🛍️ ${totals.totalItemsQty} item${totals.totalItemsQty === 1 ? '' : 's'} in cart • Subtotal: $${totals.subtotalUSD.toFixed(2)}`;
+    } else {
+      miniBar.style.display = 'none';
+    }
+  }
+}
+
+function addToMarketplaceCart(projectId, tier = 'single', qty = 1) {
+  const project = AppState.projects.find(p => p.id === projectId);
+  if (!project) return;
+  const comm = project.commercial || defaultCommercialForProject(project);
+  const safeTier = tier === 'wholesale' ? 'wholesale' : 'single';
+  const safeQty = Math.max(1, Number(qty) || 1);
+
+  const existing = AppState.cart.find(c => c.projectId === projectId && c.tier === safeTier);
+  if (existing) {
+    existing.quantity += safeQty;
+  } else {
+    AppState.cart.push({
+      projectId,
+      productName: project.title,
+      image: project.image || 'assets/spirocracker.svg',
+      originCountry: comm.originCountry || 'Kenya',
+      tier: safeTier,
+      quantity: safeQty
+    });
+  }
+  saveMarketplaceCart();
+  renderMarketplaceView();
+  showToast(`🛍️ Added ${safeQty}x ${project.title} (${safeTier === 'wholesale' ? 'Wholesale' : 'Sample'}) to Cart!`);
+}
+
+function addActiveTryProductToCart() {
+  if (!AppState.activeTryProjectId) return;
+  const qty = Math.max(1, Number(document.getElementById('tryOrderQty')?.value) || 1);
+  addToMarketplaceCart(AppState.activeTryProjectId, AppState.activeTryTier || 'single', qty);
+  closeModal();
+}
+
+function updateCartItemQty(index, delta) {
+  const item = AppState.cart[index];
+  if (!item) return;
+  item.quantity += delta;
+  if (item.quantity <= 0) AppState.cart.splice(index, 1);
+  saveMarketplaceCart();
+  renderMarketplaceView();
+  renderMarketplaceCartModalBody();
+}
+
+function updateCartItemQtyByProduct(projectId, delta) {
+  const idx = AppState.cart.findIndex(c => c.projectId === projectId);
+  if (idx >= 0) updateCartItemQty(idx, delta);
+}
+
+function changeCartItemTier(index, tier) {
+  const item = AppState.cart[index];
+  if (!item) return;
+  item.tier = tier === 'wholesale' ? 'wholesale' : 'single';
+  saveMarketplaceCart();
+  renderMarketplaceView();
+  renderMarketplaceCartModalBody();
+}
+
+function removeCartItem(index) {
+  AppState.cart.splice(index, 1);
+  saveMarketplaceCart();
+  renderMarketplaceView();
+  renderMarketplaceCartModalBody();
+}
+
+function clearMarketplaceCart() {
+  AppState.cart = [];
+  saveMarketplaceCart();
+  renderMarketplaceView();
+  renderMarketplaceCartModalBody();
+  showToast('🗑️ Cart cleared.');
+}
+
+function openMarketplaceCartModal() {
+  if (AppState.appUser) {
+    const nEl = document.getElementById('cartBuyerName');
+    const eEl = document.getElementById('cartBuyerEmail');
+    if (nEl && !nEl.value) nEl.value = AppState.appUser.name;
+    if (eEl && !eEl.value) eEl.value = AppState.appUser.email || AppState.appUser.phone || '';
+  }
+  renderMarketplaceCartModalBody();
+  const modal = document.getElementById('marketplaceCartModal');
+  if (modal) {
+    modal.classList.add('active');
+    document.body.style.overflow = 'hidden';
+  }
+}
+
+function renderMarketplaceCartModalBody() {
+  const listEl = document.getElementById('marketplaceCartItemsContainer');
+  const formEl = document.getElementById('marketplaceCartCheckoutForm');
+  const summaryEl = document.getElementById('cartTotalsSummaryBox');
+  const crossNoteEl = document.getElementById('cartCrossBorderNote');
+  if (!listEl) return;
+
+  if (!AppState.cart.length) {
+    listEl.innerHTML = `
+      <div class="step-card" style="text-align:center;padding:24px 14px;">
+        <div style="font-size:2rem;margin-bottom:6px;">🛍️</div>
+        <h4 style="margin-bottom:6px;">Your Marketplace Cart is Empty</h4>
+        <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;">Add sample packs or wholesale boxes from AFOSTECH student innovations to order them together.</p>
+        <button type="button" class="btn-primary js-modal-close" onclick="closeModal()">Browse Marketplace →</button>
+      </div>
+    `;
+    if (formEl) formEl.style.display = 'none';
+    renderMarketplaceCartBadge();
+    return;
+  }
+
+  const buyerCountry = document.getElementById('cartBuyerCountry')?.value || 'Kenya';
+  listEl.innerHTML = AppState.cart.map((item, idx) => {
+    const line = resolveCartLinePricing(item, buyerCountry, idx === 0);
+    return `
+      <div class="cart-item-card">
+        <img src="${escapeHtml(item.image || 'assets/spirocracker.svg')}" alt="${escapeHtml(item.productName)}" class="cart-item-thumb">
+        <div class="cart-item-meta">
+          <div style="font-size:0.86rem;font-weight:900;color:var(--navy);">${escapeHtml(item.productName)}</div>
+          <div style="font-size:0.72rem;color:var(--muted);">Origin: ${escapeHtml(line.originCountry)} &bull; $${line.unitPrice.toFixed(2)} / unit</div>
+          <select class="cart-tier-select" onchange="changeCartItemTier(${idx}, this.value)" ${line.crossBorder ? 'disabled' : ''}>
+            <option value="single" ${line.effectiveTier === 'single' ? 'selected' : ''}>Sample (${escapeHtml(line.comm.singleUnit)})</option>
+            <option value="wholesale" ${line.effectiveTier === 'wholesale' ? 'selected' : ''}>Wholesale (${escapeHtml(line.comm.wholesaleUnit)})</option>
+          </select>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+          <div class="mkt-qty-stepper">
+            <button type="button" class="mkt-qty-btn" onclick="updateCartItemQty(${idx}, -1)">−</button>
+            <span>${item.quantity}</span>
+            <button type="button" class="mkt-qty-btn" onclick="updateCartItemQty(${idx}, 1)">+</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="font-size:0.82rem;color:var(--primary-dark);">$${line.subtotal.toFixed(2)}</strong>
+            <button type="button" style="background:none;border:none;color:#dc2626;font-weight:800;cursor:pointer;font-size:0.78rem;" onclick="removeCartItem(${idx})" title="Remove item">✕</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const totals = getCartTotals(buyerCountry);
+  if (crossNoteEl) {
+    if (totals.hasCrossBorderUpgrade) {
+      crossNoteEl.style.display = 'block';
+      crossNoteEl.textContent = `🌍 Cross-border delivery to ${buyerCountry} automatically uses Wholesale Export boxes for international shipping compliance.`;
+    } else {
+      crossNoteEl.style.display = 'none';
+    }
+  }
+  if (summaryEl) {
+    summaryEl.innerHTML = `
+      <div style="font-size:0.8rem;display:flex;flex-direction:column;gap:4px;">
+        <div style="display:flex;justify-content:space-between;"><span>Items (${totals.totalItemsQty}):</span><strong>$${totals.subtotalUSD.toFixed(2)}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span>Consolidated Shipping:</span><strong>$${totals.shippingUSD.toFixed(2)}</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:0.98rem;font-weight:900;color:var(--primary-deep);border-top:1px solid #a7f3d0;padding-top:6px;margin-top:4px;">
+          <span>Total Due:</span><span>$${totals.totalUSD.toFixed(2)}</span>
+        </div>
+        <div style="font-size:0.72rem;color:var(--primary-dark);margin-top:4px;">
+          Revenue Split &bull; <strong>85% Student Innovators ($${totals.studentPayoutUSD.toFixed(2)})</strong> / <strong>15% AFOSTECH Grants ($${totals.afostechRevenueUSD.toFixed(2)})</strong>
+        </div>
+      </div>
+    `;
+  }
+  if (formEl) formEl.style.display = 'block';
+  renderMarketplaceCartBadge();
+}
+
+async function handleMarketplaceCartCheckout(e) {
+  e.preventDefault();
+  if (!AppState.cart.length) return;
+  const buyerName = document.getElementById('cartBuyerName').value.trim();
+  const buyerEmail = document.getElementById('cartBuyerEmail').value.trim();
+  const buyerCountry = document.getElementById('cartBuyerCountry').value;
+  const buyerCity = document.getElementById('cartBuyerCity').value.trim();
+
+  const btn = document.getElementById('cartCheckoutSubmitBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Processing Order...'; }
+
+  try {
+    if (AppState.isBackendOnline) {
+      const res = await apiRequest('/api/marketplace/cart/checkout', {
+        method: 'POST',
+        body: JSON.stringify({
+          buyerName,
+          buyerEmail,
+          buyerCountry,
+          buyerCity,
+          items: AppState.cart.map(c => ({ projectId: c.projectId, tier: c.tier, quantity: c.quantity }))
+        })
+      });
+      if (Array.isArray(res.orders)) {
+        res.orders.slice().reverse().forEach(o => AppState.marketplaceOrders.unshift(o));
+      }
+      AppState.cart = [];
+      saveMarketplaceCart();
+      closeModal();
+      renderMarketplaceView();
+      showToast(`✅ Checked out ${res.summary?.itemCount || res.orders?.length || 1} product(s) — $${Number(res.summary?.totalUSD || 0).toFixed(2)}!`);
+      return;
+    }
+
+    // Offline local checkout fallback
+    AppState.cart.forEach((item, idx) => {
+      const line = resolveCartLinePricing(item, buyerCountry, idx === 0);
+      AppState.marketplaceOrders.unshift({
+        id: `AFOST-ORD-${Math.floor(1000 + Math.random() * 9000)}-${idx + 1}`,
+        projectId: item.projectId,
+        productName: item.productName,
+        buyerName,
+        buyerEmail,
+        buyerCity,
+        buyerCountry,
+        tier: line.effectiveTier,
+        quantity: line.qty,
+        unitName: line.unitName,
+        subtotalUSD: line.subtotal,
+        shippingUSD: line.shipping,
+        totalUSD: line.total,
+        studentPayoutUSD: line.studentPayout,
+        afostechRevenueUSD: line.afostechRevenue,
+        status: line.crossBorder ? 'Awaiting Cross-Border Export Dispatch' : 'Domestic Dispatch Scheduled (24h)'
+      });
+    });
+    AppState.cart = [];
+    saveMarketplaceCart();
+    saveOfflineStorage();
+    closeModal();
+    renderMarketplaceView();
+    showToast('✅ Cart orders confirmed locally!');
+  } catch (err) {
+    showToast('⚠️ ' + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Checkout All Items →'; }
+  }
 }
 
 // ============================================================================

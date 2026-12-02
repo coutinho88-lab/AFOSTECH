@@ -248,9 +248,20 @@
         </div>
 
         <div class="feed-filter-card" style="margin-bottom: 14px;">
-          <div class="search-wrap">
-            <span class="search-icon">🛒</span>
-            <input type="search" id="searchMarketplaceInput" class="app-search-input" placeholder="Search food products, university, or category...">
+          <div class="mkt-toolbar-row">
+            <div class="search-wrap" style="flex:1;margin-bottom:0;">
+              <span class="search-icon">🛒</span>
+              <input type="search" id="searchMarketplaceInput" class="app-search-input" placeholder="Search food products, university, or category...">
+            </div>
+            <button type="button" class="mkt-cart-trigger-btn" id="mktCartToggleBtn" onclick="openMarketplaceCartModal()" title="View your Shopping Cart">
+              <span>🛍️</span>
+              <span>Cart</span>
+              <span class="mkt-cart-count" id="mktCartCountBadge">0</span>
+            </button>
+          </div>
+          <div id="mktCartMiniBar" class="mkt-cart-mini-bar" style="display:none;">
+            <span id="mktCartMiniSummary">0 items in cart</span>
+            <button type="button" class="btn-try-product" style="padding:5px 12px;font-size:0.76rem;" onclick="openMarketplaceCartModal()">Review &amp; Checkout →</button>
           </div>
         </div>
 
@@ -651,6 +662,7 @@
 
             <div class="modal-footer-actions">
               <button type="button" class="btn-outline js-modal-close">Cancel</button>
+              <button type="button" class="btn-inspect" onclick="addActiveTryProductToCart()">🛍️ Add to Cart</button>
               <button type="submit" class="btn-primary">Confirm Product Order →</button>
             </div>
           </form>
@@ -792,6 +804,68 @@
           <div class="modal-footer-actions">
             <button type="button" class="btn-outline js-modal-close">Cancel</button>
             <button type="submit" class="btn-primary">Index Thesis to AFOSTECH →</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Marketplace Shopping Cart & Multi-Item Checkout Modal -->
+  <div id="marketplaceCartModal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-header modal-header-emerald">
+        <div>
+          <span class="modal-kicker">AFOSTECH Marketplace</span>
+          <h3>🛍️ Your Shopping Cart (<span id="cartModalItemCount">0</span>)</h3>
+        </div>
+        <button type="button" class="modal-close-btn js-modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-content">
+        <div id="marketplaceCartItemsContainer"></div>
+
+        <form id="marketplaceCartCheckoutForm" onsubmit="handleMarketplaceCartCheckout(event)" style="display:none;">
+          <div class="step-card">
+            <h4>📍 Delivery &amp; Buyer Details</h4>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="cartBuyerCountry">Country *</label>
+                <select id="cartBuyerCountry" class="form-control" onchange="renderMarketplaceCartModalBody()" required>
+                  <option value="Kenya">Kenya</option>
+                  <option value="Uganda">Uganda</option>
+                  <option value="Ghana">Ghana</option>
+                  <option value="Nigeria">Nigeria</option>
+                  <option value="South Africa">South Africa</option>
+                  <option value="Tanzania">Tanzania</option>
+                  <option value="Rwanda">Rwanda</option>
+                  <option value="International">International</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cartBuyerCity">City / Campus *</label>
+                <input type="text" id="cartBuyerCity" class="form-control" placeholder="e.g. Nairobi, Juja, Kampala" required>
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="cartBuyerName">Full Name *</label>
+                <input type="text" id="cartBuyerName" class="form-control" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cartBuyerEmail">Email / Phone *</label>
+                <input type="text" id="cartBuyerEmail" class="form-control" required>
+              </div>
+            </div>
+            <div id="cartCrossBorderNote" class="cross-border-alert" style="display:none;"></div>
+          </div>
+
+          <div id="cartTotalsSummaryBox" class="step-card" style="background:#ecfdf5;border-color:#a7f3d0;"></div>
+
+          <div class="modal-footer-actions" style="justify-content:space-between;flex-wrap:wrap;">
+            <button type="button" class="btn-outline" style="color:#dc2626;border-color:#fecaca;" onclick="clearMarketplaceCart()">🗑️ Clear Cart</button>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn-outline js-modal-close">Keep Shopping</button>
+              <button type="submit" id="cartCheckoutSubmitBtn" class="btn-primary">Checkout All Items →</button>
+            </div>
           </div>
         </form>
       </div>
