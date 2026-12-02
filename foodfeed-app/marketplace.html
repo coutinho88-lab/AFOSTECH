@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Redirecting to AFOSTECH Marketplace...</title>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      params.set('tab', 'marketplace');
+      window.location.replace('index.html?' + params.toString());
+    })();
+  </script>
+</head>
+<body style="font-family: system-ui, sans-serif; padding: 32px; text-align: center; color: #0f172a;">
+  <p>Opening AFOSTECH Marketplace App... <a href="index.html?tab=marketplace">Tap here if not redirected</a>.</p>
+</body>
+</html>

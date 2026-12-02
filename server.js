@@ -2052,11 +2052,15 @@ function createAppServer(options = {}) {
       }
 
       if (pathname.startsWith('/foodfeed-app/')) {
+        const rel = pathname.slice('/foodfeed-app/'.length) || 'index.html';
         if (fs.existsSync(FOODFEED_SIBLING_DIR)) {
-          const rel = pathname.slice('/foodfeed-app/'.length) || 'index.html';
           if (serveStaticFile(res, FOODFEED_SIBLING_DIR, rel)) return;
-          if (serveStaticFile(res, ROOT_DIR, rel)) return;
         }
+        const bundledFeedDir = path.join(ROOT_DIR, 'foodfeed-app');
+        if (fs.existsSync(bundledFeedDir)) {
+          if (serveStaticFile(res, bundledFeedDir, rel)) return;
+        }
+        if (serveStaticFile(res, ROOT_DIR, rel)) return;
         res.writeHead(404);
         res.end('AFOSTECH-FoodFeed folder not found');
         return;

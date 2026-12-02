@@ -65,24 +65,38 @@ function isHttpOrigin() {
 
 async function detectPortalBackendBase() {
   if (AppState.apiBase) return AppState.apiBase;
-  const port = window.location.port;
-  if (isHttpOrigin() && (port === '3000' || port === '3001' || !port)) {
-    return '';
-  }
-  const candidates = ['http://127.0.0.1:3000', 'http://localhost:3000', 'http://127.0.0.1:3001'];
-  for (const base of candidates) {
+  const host = window.location.hostname;
+  const isLocalHost = !isHttpOrigin() || host === 'localhost' || host === '127.0.0.1';
+  if (!isLocalHost) return '';
+
+  const checkHealth = async (base) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 500);
     try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 900);
-      const probe = await fetch(base + '/api/health', { signal: ctrl.signal });
+      const resp = await fetch(base + '/api/health', { signal: ctrl.signal });
+      if (!resp.ok) throw new Error('bad status');
+      const data = await resp.json();
+      if (data && data.status === 'ok') return base;
+    } finally {
       clearTimeout(timer);
-      if (probe.ok) {
-        AppState.apiBase = base;
-        return base;
-      }
+    }
+    throw new Error('unavailable');
+  };
+
+  if (isHttpOrigin()) {
+    try {
+      const same = await checkHealth('');
+      if (same === '') return '';
     } catch (e) {}
   }
-  return '';
+
+  try {
+    const winner = await Promise.any(['http://127.0.0.1:3000', 'http://127.0.0.1:3001'].map(checkHealth));
+    AppState.apiBase = winner;
+    return winner;
+  } catch (e) {
+    return '';
+  }
 }
 
 async function apiRequest(url, options = {}) {
@@ -3546,13 +3560,15 @@ function showToast(message) {
 // ============================================================================
 // TRY PRODUCT REDIRECT TO STANDALONE FEED & MARKETPLACE APP FOLDER
 // ============================================================================
-async function probeUrlOk(url, timeoutMs = 1500) {
+async function probeUrlOk(url, timeoutMs = 600) {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     const resp = await fetch(url, { method: 'GET', signal: ctrl.signal });
     clearTimeout(timer);
-    return resp.ok;
+    if (!resp.ok) return false;
+    const data = await resp.json().catch(() => null);
+    return Boolean(data && data.status === 'ok');
   } catch (e) {
     return false;
   }
@@ -3566,13 +3582,27 @@ async function navigateToFoodFeedApp(qs, fallbackProjectId = null) {
   }
 
   // 2. Same-origin AFOSTECH Node server (:3000 -> /foodfeed-app/)
-  if (isHttpOrigin() && AppState.isBackendOnline) {
+  if (isHttpOrigin() && AppState.isBackendOnline && !AppState.apiBase) {
     window.location.href = `/foodfeed-app/index.html${qs}`;
     return;
   }
 
-  // 3. Static / Five Server / Live Server preview: prefer live Food Feed App servers (avoid ../ traversal 403!)
-  if (isHttpOrigin() && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+  // 3. Trusted workspace / static / GitHub Pages / file:// bundle inside AFOSTECH/foodfeed-app/
+  if (!isHttpOrigin()) {
+    window.location.href = `foodfeed-app/index.html${qs}`;
+    return;
+  }
+
+  try {
+    const localMirrorResp = await fetch('foodfeed-app/index.html', { method: 'HEAD' });
+    if (localMirrorResp.ok) {
+      window.location.href = `foodfeed-app/index.html${qs}`;
+      return;
+    }
+  } catch (e) {}
+
+  // 4. Localhost fallback: check sibling standalone Food Feed server (:3001 / :3000)
+  if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
     const host = window.location.hostname === 'localhost' ? 'localhost' : '127.0.0.1';
     if (await probeUrlOk('http://127.0.0.1:3001/api/health')) {
       window.location.href = `http://${host}:3001/index.html${qs}`;
@@ -3584,24 +3614,10 @@ async function navigateToFoodFeedApp(qs, fallbackProjectId = null) {
     }
   }
 
-  // 4. Direct sibling folder (file://, parent-folder server, or GitHub Pages)
-  if (!isHttpOrigin()) {
-    window.location.href = `../AFOSTECH-FoodFeed/index.html${qs}`;
-    return;
-  }
-
   try {
     const sibResp = await fetch('../AFOSTECH-FoodFeed/index.html', { method: 'HEAD' });
     if (sibResp.ok) {
       window.location.href = `../AFOSTECH-FoodFeed/index.html${qs}`;
-      return;
-    }
-  } catch (e) {}
-
-  try {
-    const localMirrorResp = await fetch('foodfeed-app/index.html', { method: 'HEAD' });
-    if (localMirrorResp.ok) {
-      window.location.href = `foodfeed-app/index.html${qs}`;
       return;
     }
   } catch (e) {}

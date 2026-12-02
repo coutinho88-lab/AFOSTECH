@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#059669">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>AFOSTECH App | Food Feed, Marketplace &amp; Innovations</title>
+  <meta name="description" content="AFOSTECH Phone App: Public food science community feed, AFOSTECH innovations marketplace, research theses, and innovator profiles.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app-mobile.css">
+</head>
+<body>
+
+  <!-- =========================================================================
+       TOP MOBILE-FIRST APP BAR (Side Menu, Brand & Top-Right Profile Frame)
+       ========================================================================= -->
+  <header class="app-header">
+    <div class="app-header-inner">
+      <div class="app-header-left">
+        <button type="button" class="app-icon-btn" id="appDrawerOpenBtn" aria-label="Open AFOSTECH sections menu" aria-expanded="false" aria-controls="appSideDrawer">
+          ☰
+        </button>
+        <a href="#" class="app-brand" onclick="switchAppTab('feed'); return false;">
+          <img src="assets/logo.jpg" alt="AFOSTECH" class="app-brand-logo">
+          <div class="app-brand-text">
+            <span class="app-brand-title">AFOS<span>TECH</span></span>
+            <span class="app-brand-sub" id="appActiveSubtitle">Food Science Feed</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="app-header-right">
+        <button type="button" class="app-compose-pill js-open-create-post" id="headerPostBtn" title="Post photo, video, or text">
+          <span>+</span> Post
+        </button>
+
+        <!-- Profile Picture Frame Shortcut on Top Right -->
+        <button type="button" class="profile-frame-btn" id="appProfileAvatarBtn" onclick="openProfileSection()" title="Open your Profile &amp; Account" aria-label="Open profile section">
+          <span class="profile-frame-ring" id="headerProfileFrameRing">
+            <img id="headerProfileAvatarImg" src="" alt="Profile Photo" style="display: none;">
+            <span id="headerProfileAvatarFallback" class="profile-frame-fallback">👤</span>
+          </span>
+          <span class="profile-frame-badge" id="headerProfileLinkedDot" style="display: none;" title="AFOSTECH Linked Account">✓</span>
+          <span class="profile-unread-badge" id="headerProfileUnreadBadge" style="display: none;" title="Unread Messages">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Slide-Out Side Sections Drawer (Access all App + AFOSTECH sections) -->
+  <div class="app-drawer-backdrop" id="appDrawerBackdrop" aria-hidden="true"></div>
+  <aside class="app-side-drawer" id="appSideDrawer" role="dialog" aria-modal="true" aria-label="App Navigation Drawer" aria-hidden="true">
+    <div class="app-drawer-top">
+      <div class="app-drawer-user" onclick="closeAppDrawer(); openProfileSection();">
+        <div class="drawer-avatar-frame" id="drawerAvatarFrame">
+          <img id="drawerAvatarImg" src="" alt="" style="display: none;">
+          <span id="drawerAvatarFallback">👤</span>
+        </div>
+        <div class="drawer-user-meta">
+          <div class="drawer-user-name" id="drawerUserName">Guest Explorer</div>
+          <div class="drawer-user-prof" id="drawerUserProf">Tap to Sign Up or Sign In</div>
+        </div>
+      </div>
+      <button type="button" class="app-drawer-close" id="appDrawerCloseBtn" aria-label="Close navigation">&times;</button>
+    </div>
+
+    <div class="app-drawer-scroll">
+      <div class="drawer-group-label">Home App</div>
+      <button type="button" class="drawer-nav-item active" data-app-tab="feed">
+        <span>🥑</span> <span class="drawer-nav-label">Food Science Feed</span> <span class="drawer-chevron">›</span>
+      </button>
+      <button type="button" class="drawer-nav-item" data-app-tab="marketplace">
+        <span>🛒</span> <span class="drawer-nav-label">Product Marketplace</span> <span class="drawer-chevron">›</span>
+      </button>
+      <button type="button" class="drawer-nav-item" data-app-tab="profile">
+        <span>🖼️</span> <span class="drawer-nav-label">My Profile &amp; Account</span> <span class="drawer-chevron">›</span>
+      </button>
+
+      <button type="button" class="drawer-nav-item" id="drawerJoinAfostechBtn" data-app-tab="portal">
+        <span>🏛️</span> <span class="drawer-nav-label">About &amp; Join AFOSTECH</span> <span class="drawer-chevron">›</span>
+      </button>
+
+      <div id="drawerMemberSections" style="display: none;">
+        <div class="drawer-group-label">AFOSTECH Consortium Sections</div>
+        <button type="button" class="drawer-nav-item" data-app-tab="innovations">
+          <span>🔬</span> <span class="drawer-nav-label">Innovations Catalog</span> <span class="drawer-chevron">›</span>
+        </button>
+        <button type="button" class="drawer-nav-item" data-app-tab="theses">
+          <span>📚</span> <span class="drawer-nav-label">Research Theses Hub</span> <span class="drawer-chevron">›</span>
+        </button>
+        <button type="button" class="drawer-nav-item" data-portal-sub="overview">
+          <span>🏠</span> <span class="drawer-nav-label">Consortium Dashboard</span> <span class="drawer-chevron">›</span>
+        </button>
+        <button type="button" class="drawer-nav-item" data-portal-sub="leaderboard">
+          <span>🏆</span> <span class="drawer-nav-label">University Leaderboard</span> <span class="drawer-chevron">›</span>
+        </button>
+        <button type="button" class="drawer-nav-item" data-portal-sub="honour">
+          <span>🎖️</span> <span class="drawer-nav-label">Board of Honour</span> <span class="drawer-chevron">›</span>
+        </button>
+        <button type="button" class="drawer-nav-item" data-portal-sub="news">
+          <span>📰</span> <span class="drawer-nav-label">News &amp; Pitch Cup</span> <span class="drawer-chevron">›</span>
+        </button>
+        <button type="button" class="drawer-nav-item" data-portal-sub="about">
+          <span>🏛️</span> <span class="drawer-nav-label">About &amp; Partner Campuses</span> <span class="drawer-chevron">›</span>
+        </button>
+
+        <div class="drawer-group-label">Innovator Actions</div>
+        <div class="drawer-actions-stack">
+          <button type="button" class="drawer-action-btn primary" onclick="closeAppDrawer(); openSubmitInnovationModal();">
+            🔬 + Submit Innovation
+          </button>
+          <button type="button" class="drawer-action-btn secondary" onclick="closeAppDrawer(); openSubmitThesisModal();">
+            📚 + Submit Thesis
+          </button>
+          <a class="drawer-action-btn link" id="openMainPortalLink" href="../AFOSTECH/index.html">
+            🌐 Open Full AFOSTECH Web Portal ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =========================================================================
+       MAIN PHONE-APP WORKSPACE
+       ========================================================================= -->
+  <main class="app-main">
+
+    <!-- -----------------------------------------------------------------------
+         SECTION 1 (DEFAULT LANDING): FOOD SCIENCE COMMUNITY FEED
+         ----------------------------------------------------------------------- -->
+    <section id="feedView" class="app-view active">
+      <div class="app-shell-container">
+
+        <!-- Composer Quick Prompt Card -->
+        <div class="feed-quick-composer">
+          <div class="composer-top-row" onclick="openCreateFeedPostModal('text')">
+            <div class="composer-avatar-mini" id="composerMiniAvatar">🥑</div>
+            <div class="composer-prompt-pill">
+              Share a food discovery, recipe chemistry, photo or lab video...
+            </div>
+          </div>
+          <div class="composer-media-shortcuts">
+            <button type="button" class="composer-chip" onclick="openCreateFeedPostModal('text')">📝 Text Post</button>
+            <button type="button" class="composer-chip" onclick="openCreateFeedPostModal('image')">📷 Picture</button>
+            <button type="button" class="composer-chip" onclick="openCreateFeedPostModal('video')">🎥 Video</button>
+          </div>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <div class="feed-filter-card">
+          <div class="search-wrap">
+            <span class="search-icon">🔍</span>
+            <input type="search" id="searchFeedInput" class="app-search-input" placeholder="Search posts, captions, author name, profession, or #topic...">
+          </div>
+
+          <div class="filter-row-compact">
+            <select id="filterFeedMedia" class="app-select" onchange="handleFeedFilterChange()">
+              <option value="all">🎬 All Formats</option>
+              <option value="image">📷 Pictures</option>
+              <option value="video">🎥 Videos</option>
+              <option value="text">📝 Text Posts</option>
+            </select>
+            <select id="filterFeedSort" class="app-select" onchange="handleFeedFilterChange()">
+              <option value="recent">⏱️ Latest</option>
+              <option value="likes">❤️ Top Liked</option>
+              <option value="comments">💬 Most Discussed</option>
+              <option value="reposts">🔁 Most Reposted</option>
+            </select>
+          </div>
+
+          <div id="feedTopicChips" class="chips-scroll"></div>
+        </div>
+
+        <div class="feed-meta-strip">
+          <span id="feedResultsCount">Loading feed...</span>
+          <span class="feed-badge-note">Public Knowledge Stream</span>
+        </div>
+
+        <!-- Feed Stream + Desktop Sidebar Wrapper -->
+        <div class="feed-responsive-grid">
+          <div id="feedPostsContainer" class="feed-stream"></div>
+
+          <aside class="feed-desktop-aside">
+            <div class="aside-card green-card">
+              <div class="aside-tag">💡 Daily Science Fact</div>
+              <h4>The Maillard Reaction</h4>
+              <p>Golden-brown searing on bread, coffee, and roasted tubers comes from reducing sugars reacting with amino acids above 140°C — creating hundreds of aroma compounds.</p>
+            </div>
+
+            <div class="aside-card">
+              <h4>🔥 Trending Topics</h4>
+              <div class="trending-list">
+                <button type="button" onclick="filterFeedByTopic('#FoodChemistry')"><span>#FoodChemistry</span><small>Filter</small></button>
+                <button type="button" onclick="filterFeedByTopic('#FermentationTech')"><span>#FermentationTech</span><small>Filter</small></button>
+                <button type="button" onclick="filterFeedByTopic('#WasteUpcycling')"><span>#WasteUpcycling</span><small>Filter</small></button>
+                <button type="button" onclick="filterFeedByTopic('#AlternativeProtein')"><span>#AlternativeProtein</span><small>Filter</small></button>
+                <button type="button" onclick="filterFeedByTopic('#FoodSafetyTips')"><span>#FoodSafetyTips</span><small>Filter</small></button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- -----------------------------------------------------------------------
+         SECTION 2: PRODUCT MARKETPLACE (AFOSTECH INNOVATIONS & TRY PRODUCT)
+         ----------------------------------------------------------------------- -->
+    <section id="marketplaceView" class="app-view" style="display: none;">
+      <div class="app-shell-container">
+        <div class="section-hero-banner mkt-banner">
+          <div>
+            <span class="banner-kicker">Section 2 &bull; Commercialization &amp; Try Product</span>
+            <h2>AFOSTECH Marketplace</h2>
+            <p>
+              Try student-developed food formulations from partner universities. Order retail packs domestically, calculate regional wholesale boxes, or locate nearby campus stores. Revenue split: <strong>85% Student Innovators / 15% AFOSTECH Grants</strong>.
+            </p>
+          </div>
+          <div class="banner-stats-pill" id="mktCountBadge">Live AFOSTECH Catalog</div>
+        </div>
+
+        <div class="feed-filter-card" style="margin-bottom: 14px;">
+          <div class="search-wrap">
+            <span class="search-icon">🛒</span>
+            <input type="search" id="searchMarketplaceInput" class="app-search-input" placeholder="Search food products, university, or category...">
+          </div>
+        </div>
+
+        <div id="marketplaceProductsGrid" class="app-cards-grid"></div>
+
+        <!-- Recent Consignments Ledger -->
+        <div class="consignments-panel">
+          <div class="consignments-header">
+            <div>
+              <h3>📦 Recent Commercial Orders</h3>
+              <p>Live 85% Innovator / 15% AFOSTECH Consortium breakdown</p>
+            </div>
+            <div id="marketplaceRevenueTotals" class="revenue-pills"></div>
+          </div>
+          <div id="marketplaceOrdersList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- -----------------------------------------------------------------------
+         SECTION 3: AFOSTECH INNOVATIONS CATALOG (+ SUBMIT INNOVATION)
+         ----------------------------------------------------------------------- -->
+    <section id="innovationsView" class="app-view" style="display: none;">
+      <div class="app-shell-container">
+        <div class="section-hero-banner">
+          <div>
+            <span class="banner-kicker">AFOSTECH Consortium Catalog</span>
+            <h2>Student Innovations Showcase</h2>
+            <p>Inspect food science prototypes, nutrition facts, sensory ratings, and laboratory processes — or try products directly in the Marketplace.</p>
+          </div>
+          <button type="button" class="btn-primary" id="appInnovationsSubmitBtn" onclick="openSubmitInnovationModal()">
+            + Submit Innovation
+          </button>
+        </div>
+
+        <div class="feed-filter-card">
+          <div class="search-wrap">
+            <span class="search-icon">🔬</span>
+            <input type="search" id="searchInnovationsInput" class="app-search-input" placeholder="Search prototypes, ingredients, university, or innovator...">
+          </div>
+          <div class="filter-row-compact">
+            <select id="filterAppUniv" class="app-select" onchange="renderInnovationsView()"></select>
+            <select id="filterAppSort" class="app-select" onchange="renderInnovationsView()">
+              <option value="upvotes">❤️ Top Upvoted</option>
+              <option value="sensory">⭐ Sensory Score</option>
+              <option value="sustainability">🌱 Eco Rating</option>
+              <option value="title">🔤 A-Z</option>
+            </select>
+          </div>
+          <div id="appInnovCategoryChips" class="chips-scroll"></div>
+        </div>
+
+        <div class="feed-meta-strip">
+          <span id="appInnovationsCount">Loading innovations...</span>
+          <span class="feed-badge-note">Synced with AFOSTECH DB</span>
+        </div>
+
+        <div id="appInnovationsGrid" class="app-cards-grid"></div>
+      </div>
+    </section>
+
+    <!-- -----------------------------------------------------------------------
+         SECTION 4: RESEARCH THESES HUB (+ SUBMIT THESIS)
+         ----------------------------------------------------------------------- -->
+    <section id="thesesView" class="app-view" style="display: none;">
+      <div class="app-shell-container">
+        <div class="section-hero-banner theses-banner">
+          <div>
+            <span class="banner-kicker">Open-Access Academic Repository</span>
+            <h2>Student Research Theses Hub</h2>
+            <p>Browse undergraduate and postgraduate food science dissertations, read methodology abstracts, join peer Q&amp;A, or upload your thesis as a linked innovator.</p>
+          </div>
+          <button type="button" class="btn-primary" id="appThesesSubmitBtn" onclick="openSubmitThesisModal()">
+            + Submit Research Thesis
+          </button>
+        </div>
+
+        <div class="feed-filter-card">
+          <div class="search-wrap">
+            <span class="search-icon">📚</span>
+            <input type="search" id="searchAppThesesInput" class="app-search-input" placeholder="Search thesis title, author, supervisor, or keywords...">
+          </div>
+          <div class="filter-row-compact">
+            <select id="filterAppThesesUniv" class="app-select" onchange="renderThesesView()"></select>
+            <select id="filterAppThesesSort" class="app-select" onchange="renderThesesView()">
+              <option value="comments">💬 Most Discussed</option>
+              <option value="downloads">📥 Most Downloaded</option>
+              <option value="views">👁️ Most Viewed</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="appThesesGrid" class="app-cards-grid"></div>
+      </div>
+    </section>
+
+    <!-- -----------------------------------------------------------------------
+         SECTION 5: AFOSTECH CONSORTIUM HUB (Dashboard, Leaderboard, Honour Board, News, About)
+         ----------------------------------------------------------------------- -->
+    <section id="portalView" class="app-view" style="display: none;">
+      <div class="app-shell-container">
+        <div class="portal-subtabs-scroll" id="portalSubTabs">
+          <button type="button" class="portal-subtab active" data-sub="overview" onclick="switchPortalSubtab('overview')">🏠 Dashboard</button>
+          <button type="button" class="portal-subtab" data-sub="leaderboard" onclick="switchPortalSubtab('leaderboard')">🏆 Leaderboard</button>
+          <button type="button" class="portal-subtab" data-sub="honour" onclick="switchPortalSubtab('honour')">🎖️ Honour Board</button>
+          <button type="button" class="portal-subtab" data-sub="news" onclick="switchPortalSubtab('news')">📰 News</button>
+          <button type="button" class="portal-subtab" data-sub="about" onclick="switchPortalSubtab('about')">🏛️ About &amp; Partners</button>
+        </div>
+
+        <div id="portalSubContent"></div>
+      </div>
+    </section>
+
+    <!-- -----------------------------------------------------------------------
+         SECTION 6: ACCOUNT & PROFILE (TOP-RIGHT PROFILE PICTURE FRAME)
+         ----------------------------------------------------------------------- -->
+    <section id="profileView" class="app-view" style="display: none;">
+      <div class="app-shell-container">
+        <div id="profileViewContent">
+          <!-- Rendered dynamically by renderProfileView() -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Fixed Bottom App Navigation Bar (Phone App UX) -->
+  <nav class="app-bottom-nav" id="appBottomNav" aria-label="Primary App Navigation">
+    <button type="button" class="bottom-nav-btn active" data-app-tab="feed">
+      <span class="bnav-icon">🥑</span>
+      <span class="bnav-label">Feed</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-app-tab="marketplace">
+      <span class="bnav-icon">🛒</span>
+      <span class="bnav-label">Market</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" id="bnavInnovationsBtn" data-app-tab="innovations" style="display: none;">
+      <span class="bnav-icon">🔬</span>
+      <span class="bnav-label">Innovate</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" id="bnavThesesBtn" data-app-tab="theses" style="display: none;">
+      <span class="bnav-icon">📚</span>
+      <span class="bnav-label">Theses</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-app-tab="portal">
+      <span class="bnav-icon">🏛️</span>
+      <span class="bnav-label">AFOSTECH</span>
+    </button>
+  </nav>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- =========================================================================
+       MODAL: CREATE FEED POST (TEXT, PICTURE OR VIDEO WITH CAPTIONING)
+       ========================================================================= -->
+  <div id="createFeedPostModal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-header modal-header-emerald">
+        <div>
+          <span class="modal-kicker">Open Food Science Feed</span>
+          <h3>Share a Post (Text, Photo or Video)</h3>
+        </div>
+        <button type="button" class="modal-close-btn js-modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-content">
+        <div class="composer-modal-author" id="composerModalAuthorBanner"></div>
+
+        <form id="createFeedPostForm" onsubmit="handleCreateFeedPostSubmit(event)">
+          <div class="form-group">
+            <label class="form-label">Select Post Format *</label>
+            <div class="media-format-pills">
+              <label class="format-radio-pill">
+                <input type="radio" name="feedMediaType" value="text" onchange="toggleFeedMediaInputs('text')">
+                <span>📝 Text Post</span>
+              </label>
+              <label class="format-radio-pill">
+                <input type="radio" name="feedMediaType" value="image" checked onchange="toggleFeedMediaInputs('image')">
+                <span>📷 Picture</span>
+              </label>
+              <label class="format-radio-pill">
+                <input type="radio" name="feedMediaType" value="video" onchange="toggleFeedMediaInputs('video')">
+                <span>🎥 Video</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="feedPostTopic">Food Science Topic *</label>
+              <select id="feedPostTopic" class="form-control">
+                <option value="#FoodChemistry">🧪 #FoodChemistry</option>
+                <option value="#FoodSafetyTips">🛡️ #FoodSafetyTips</option>
+                <option value="#FermentationTech">🌾 #FermentationTech</option>
+                <option value="#WasteUpcycling">♻️ #WasteUpcycling</option>
+                <option value="#AlternativeProtein">🦗 #AlternativeProtein</option>
+                <option value="#FoodProcessingTech">⚙️ #FoodProcessingTech</option>
+                <option value="#KitchenScience">🍳 #KitchenScience</option>
+                <option value="#ClinicalNutrition">🩺 #ClinicalNutrition</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="feedPostTitle">Headline / Title (Optional)</label>
+              <input type="text" id="feedPostTitle" class="form-control" placeholder="e.g. How Pectin Sets Jam Without Gelatin">
+            </div>
+          </div>
+
+          <!-- Picture Upload / URL -->
+          <div id="feedImageInputGroup" class="media-upload-box">
+            <label class="form-label">📷 Picture Upload or Link</label>
+            <input type="file" id="feedPhotoFile" class="form-control" accept="image/*" onchange="handleFeedPhotoUpload(this)">
+            <div class="preset-row">
+              <input type="text" id="feedImageUrl" class="form-control" placeholder="Or paste image URL (e.g. assets/feed_avocado.svg)">
+              <button type="button" class="btn-outline compact-btn" onclick="applyFeedPresetMedia('assets/feed_avocado.svg','image')">Sample Photo</button>
+            </div>
+          </div>
+
+          <!-- Video Upload / URL -->
+          <div id="feedVideoInputGroup" class="media-upload-box" style="display: none;">
+            <label class="form-label">🎥 Video Clip Upload (MP4 / WebM) or Link</label>
+            <input type="file" id="feedVideoFile" class="form-control" accept="video/mp4,video/webm,video/quicktime" onchange="handleFeedVideoUpload(this)">
+            <div class="preset-row">
+              <input type="text" id="feedVideoUrl" class="form-control" placeholder="Or paste video / demo clip URL">
+              <input type="text" id="feedVideoDuration" class="form-control" style="max-width: 90px;" placeholder="01:30" value="01:30">
+              <button type="button" class="btn-outline compact-btn" onclick="applyFeedPresetMedia('assets/feed_microfluidizer.svg','video')">Demo Clip</button>
+            </div>
+          </div>
+
+          <div id="feedMediaPreviewBox" class="media-preview-chip" style="display: none;">
+            <span id="feedMediaPreviewText">Ready</span>
+            <button type="button" class="btn-link-clear" onclick="clearFeedMediaPreview()">Remove</button>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="feedMediaCaption">Caption (Appears clearly on photo / video / post) *</label>
+            <input type="text" id="feedMediaCaption" class="form-control" placeholder="Write a concise scientific or story caption...">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="feedPostContent">Post Body &amp; Details *</label>
+            <textarea id="feedPostContent" class="form-control" rows="4" placeholder="Explain what is happening, key ingredients, temperature/pH insights, or your question for the community..." required></textarea>
+          </div>
+
+          <div class="modal-footer-actions">
+            <button type="button" class="btn-outline js-modal-close">Cancel</button>
+            <button type="submit" class="btn-primary">Publish Post →</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: DIRECT MESSAGE TO POST AUTHOR
+       ========================================================================= -->
+  <div id="directMessageModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 540px;">
+      <div class="modal-header modal-header-emerald">
+        <div>
+          <span class="modal-kicker">Direct Connect</span>
+          <h3 id="dmRecipientName">Message User</h3>
+        </div>
+        <button type="button" class="modal-close-btn js-modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-content">
+        <div id="dmPostReference" class="dm-post-ref"></div>
+        <form id="directMessageForm" onsubmit="handleDirectMessageSubmit(event)">
+          <input type="hidden" id="dmPostId">
+          <div class="form-group">
+            <label class="form-label" for="dmSenderName">Your Name *</label>
+            <input type="text" id="dmSenderName" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="dmSenderContact">Your Email or Phone *</label>
+            <input type="text" id="dmSenderContact" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="dmInquiryType">Inquiry Topic</label>
+            <select id="dmInquiryType" class="form-control">
+              <option value="Food Science Question">Food Science / Recipe Question</option>
+              <option value="Commercial Collaboration">Commercial / Industry Collaboration</option>
+              <option value="Sample Request">Product Sample / Testing Request</option>
+              <option value="Research Mentorship">Academic &amp; Lab Mentorship</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="dmMessageText">Message *</label>
+            <textarea id="dmMessageText" class="form-control" rows="4" required placeholder="Write your message..."></textarea>
+          </div>
+          <div class="modal-footer-actions">
+            <button type="button" class="btn-outline js-modal-close">Cancel</button>
+            <button type="submit" class="btn-primary">Send Message →</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: TRY PRODUCT (MARKETPLACE ORDERING & CAMPUS STOCKISTS)
+       ========================================================================= -->
+  <div id="tryProductModal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-header modal-header-emerald">
+        <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+          <img id="tryModalProductImg" src="assets/spirocracker.svg" alt="Product" class="modal-product-thumb">
+          <div style="min-width: 0;">
+            <span class="modal-kicker">AFOSTECH Marketplace &bull; Try Product</span>
+            <h3 id="tryModalProductTitle" style="word-break: break-word;">Try Product</h3>
+            <div id="tryModalOriginBadge" style="font-size: 0.76rem; color: #d1fae5;"></div>
+          </div>
+        </div>
+        <button type="button" class="modal-close-btn js-modal-close" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-content">
+        <div class="try-modal-tabs">
+          <button type="button" id="tryTabBtnOrder" class="try-tab-btn active" onclick="switchTryProductTab('order')">
+            🚚 Order &amp; Ship
+          </button>
+          <button type="button" id="tryTabBtnStockists" class="try-tab-btn" onclick="switchTryProductTab('stockists')">
+            🏪 Nearest Stores
+          </button>
+        </div>
+
+        <div id="tryTabContentOrder">
+          <form id="tryProductOrderForm" onsubmit="handleTryProductOrderSubmit(event)">
+            <div class="step-card">
+              <h4>📍 Step 1: Delivery Destination</h4>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label class="form-label" for="tryBuyerCountry">Country *</label>
+                  <select id="tryBuyerCountry" class="form-control" onchange="onBuyerLocationChange()" required>
+                    <option value="Kenya">Kenya</option>
+                    <option value="Uganda">Uganda</option>
+                    <option value="Ghana">Ghana</option>
+                    <option value="Nigeria">Nigeria</option>
+                    <option value="South Africa">South Africa</option>
+                    <option value="Tanzania">Tanzania</option>
+                    <option value="Rwanda">Rwanda</option>
+                    <option value="International">International</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="tryBuyerCity">City / Campus *</label>
+                  <input type="text" id="tryBuyerCity" class="form-control" placeholder="e.g. Nairobi, Juja, Kampala" required>
+                </div>
+              </div>
+              <div id="tryCrossBorderAlert" class="cross-border-alert" style="display: none;">
+                <strong>🌍 Cross-Border Wholesale Rule:</strong>
+                <span id="tryCrossBorderAlertText"></span>
+              </div>
+            </div>
+
+            <div class="step-card">
+              <h4>📦 Step 2: Select Order Package &amp; Quantity</h4>
+              <div class="tier-grid">
+                <label id="tierCardSingle" class="tier-option-card selected" onclick="selectTryOrderTier('single')">
+                  <input type="radio" name="tryOrderTier" id="tryTierRadioSingle" value="single" checked>
+                  <div class="tier-head">
+                    <span class="tier-name" id="trySingleUnitName">Single Sample Pack</span>
+                    <strong class="tier-price" id="trySingleUnitPrice">$2.00</strong>
+                  </div>
+                  <div class="tier-sub" id="trySingleDomesticBadge">✓ Domestic Retail</div>
+                </label>
+
+                <label id="tierCardWholesale" class="tier-option-card" onclick="selectTryOrderTier('wholesale')">
+                  <input type="radio" name="tryOrderTier" id="tryTierRadioWholesale" value="wholesale">
+                  <div class="tier-head">
+                    <span class="tier-name" id="tryWholesaleUnitName">Wholesale Box</span>
+                    <strong class="tier-price" id="tryWholesaleUnitPrice">$40.00</strong>
+                  </div>
+                  <div class="tier-sub">🌍 Domestic &amp; Cross-Border Bulk</div>
+                </label>
+              </div>
+
+              <div class="qty-summary-row">
+                <div>
+                  <label class="form-label" for="tryOrderQty">Quantity *</label>
+                  <input type="number" id="tryOrderQty" class="form-control" min="1" value="1" oninput="updateOrderSummary()" style="max-width: 110px;">
+                </div>
+                <div id="tryPriceSummaryBox" class="price-summary-box"></div>
+              </div>
+            </div>
+
+            <div class="step-card">
+              <h4>👤 Step 3: Buyer Contact Details</h4>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label class="form-label" for="tryBuyerName">Full Name *</label>
+                  <input type="text" id="tryBuyerName" class="form-control" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="tryBuyerEmail">Email / Phone *</label>
+                  <input type="text" id="tryBuyerEmail" class="form-control" required>
+                </div>
+              </div>
+            </div>
+
+            <div class="modal-footer-actions">
+              <button type="button" class="btn-outline js-modal-close">Cancel</button>
+              <button type="submit" class="btn-primary">Confirm Product Order →</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="tryTabContentStockists" style="display: none;">
+          <div id="tryStockistsList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: PROJECT & THESIS INSPECT + SUBMIT MODALS (INNOVATOR LINKED)
+       ========================================================================= -->
+  <div id="appDetailModal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-header modal-header-emerald">
+        <div>
+          <span class="modal-kicker" id="appDetailKicker">AFOSTECH Dossier</span>
+          <h3 id="appDetailTitle">Details</h3>
+        </div>
+        <button type="button" class="modal-close-btn js-modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-content" id="appDetailBody"></div>
+    </div>
+  </div>
+
+  <!-- Submit Innovation Modal (for Signed-In Linked Innovators) -->
+  <div id="submitInnovationModal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-header modal-header-emerald">
+        <div>
+          <span class="modal-kicker">Linked AFOSTECH Submission</span>
+          <h3>Submit Food Science Innovation</h3>
+        </div>
+        <button type="button" class="modal-close-btn js-modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-content">
+        <form id="appSubmitInnovationForm" onsubmit="handleSubmitInnovation(event)">
+          <div class="form-group">
+            <label class="form-label" for="innTitle">Innovation / Product Title *</label>
+            <input type="text" id="innTitle" class="form-control" required placeholder="e.g. MoringaPulse™ Nutrient Bar">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="innTagline">Value Proposition / Tagline *</label>
+            <input type="text" id="innTagline" class="form-control" required placeholder="Short summary of problem solved and breakthrough">
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="innCategory">Category *</label>
+              <select id="innCategory" class="form-control">
+                <option value="functional">Functional Beverage / Nutraceutical</option>
+                <option value="biofortified">Biofortification &amp; Clinical Nutrition</option>
+                <option value="packaging">Sustainable Biopolymer Packaging</option>
+                <option value="fermentation">Probiotic &amp; Fermentation Tech</option>
+                <option value="alt-protein">Novel Alternative Proteins</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="innUniversity">University Chapter *</label>
+              <select id="innUniversity" class="form-control"></select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="innPhotoFile">Actual Product Prototype Photo (Optional)</label>
+            <input type="file" id="innPhotoFile" class="form-control" accept="image/*" onchange="handleInnovationPhotoFile(this)">
+            <input type="hidden" id="innImageDataUrl" value="assets/spirocracker.svg">
+            <div id="innPhotoPreviewWrap" style="margin-top: 8px; display: flex; align-items: center; gap: 10px;">
+              <img id="innPhotoThumb" src="assets/spirocracker.svg" alt="Preview" style="width: 60px; height: 42px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1;">
+              <span id="innPhotoStatus" style="font-size: 0.76rem; color: #64748b;">Default formulation visual</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="innIngredients">Raw Ingredients (comma separated)</label>
+            <input type="text" id="innIngredients" class="form-control" placeholder="e.g. Biofortified Cassava, Moringa Leaf, Baobab Pulp">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="innSummary">Scientific Abstract &amp; Sensory Summary *</label>
+            <textarea id="innSummary" class="form-control" rows="4" required placeholder="Describe formulation methodology, testing, and sustainability impact..."></textarea>
+          </div>
+          <div class="modal-footer-actions">
+            <button type="button" class="btn-outline js-modal-close">Cancel</button>
+            <button type="submit" class="btn-primary">Publish to AFOSTECH &amp; Marketplace →</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submit Thesis Modal (for Signed-In Linked Innovators) -->
+  <div id="submitThesisModal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-header modal-header-emerald">
+        <div>
+          <span class="modal-kicker">Linked AFOSTECH Academic Repository</span>
+          <h3>Submit Research Thesis / Dissertation</h3>
+        </div>
+        <button type="button" class="modal-close-btn js-modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-content">
+        <form id="appSubmitThesisForm" onsubmit="handleSubmitThesis(event)">
+          <div class="form-group">
+            <label class="form-label" for="thTitle">Thesis Title *</label>
+            <input type="text" id="thTitle" class="form-control" required placeholder="Full academic thesis title">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="thTagline">Short Research Focus</label>
+            <input type="text" id="thTagline" class="form-control" placeholder="Concise subtitle">
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="thCategory">Discipline *</label>
+              <select id="thCategory" class="form-control">
+                <option value="biofortified">Biofortification &amp; Nutrition</option>
+                <option value="functional">Functional Bioactives</option>
+                <option value="fermentation">Microbiology &amp; Fermentation</option>
+                <option value="packaging">Eco-Packaging &amp; Storage</option>
+                <option value="alt-protein">Alternative Proteins</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="thUniversity">University *</label>
+              <select id="thUniversity" class="form-control"></select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="thSupervisors">Supervising Faculty</label>
+            <input type="text" id="thSupervisors" class="form-control" placeholder="e.g. Prof. Willis Owino, Dr. Esther Mwangi">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="thKeywords">Keywords (comma separated)</label>
+            <input type="text" id="thKeywords" class="form-control" placeholder="e.g. Fermentation, Probiotics, Shelf Life">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="thAbstract">Scientific Abstract *</label>
+            <textarea id="thAbstract" class="form-control" rows="4" required placeholder="Methodology, laboratory findings, and conclusion..."></textarea>
+          </div>
+          <div class="modal-footer-actions">
+            <button type="button" class="btn-outline js-modal-close">Cancel</button>
+            <button type="submit" class="btn-primary">Index Thesis to AFOSTECH →</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Media Lightbox Modal -->
+  <div id="mediaLightboxModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 720px; background: #0f172a; color: white; border-color: #334155;">
+      <div class="modal-header" style="background: #0f172a; border-bottom-color: #1e293b;">
+        <h3 id="lightboxTitle" style="color: white; font-size: 1rem;">Media Preview</h3>
+        <button type="button" class="modal-close-btn js-modal-close" style="background: rgba(255,255,255,0.12); color: white;">&times;</button>
+      </div>
+      <div class="modal-content" id="lightboxBody" style="padding: 16px; text-align: center;"></div>
+    </div>
+  </div>
+
+  <script src="js/feed-data.js"></script>
+  <script src="js/marketplace-data.js"></script>
+  <script src="js/afostech-data.js"></script>
+  <script src="js/foodfeed-app.js"></script>
+</body>
+</html>
