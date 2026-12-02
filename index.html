@@ -30,9 +30,12 @@
       </div>
 
       <div class="utility-right">
-        <!-- Easy Shortcut to Phone App (Food Feed + Marketplace) -->
+        <!-- Easy Shortcut & Download for Phone App (Food Feed + Marketplace) -->
         <button type="button" class="btn-utility app-shortcut" onclick="openFoodFeedApp('feed')" title="Open AFOSTECH Food Feed &amp; Marketplace App">
           📱 Open App
+        </button>
+        <button type="button" class="btn-utility" onclick="openFoodFeedAppDownload()" title="Download or Install AFOSTECH Food Feed App to Phone/PC">
+          ⬇️ Download App
         </button>
 
         <!-- Request Partnership Button -->
@@ -185,6 +188,9 @@
       <div class="mobile-drawer-actions">
         <button type="button" class="mobile-drawer-action-btn" style="border-color: #0284c7; color: #0369a1; background: #f0f9ff;" onclick="closeMobileNavDrawer(); openFoodFeedApp('feed');">
           📱 Open Food Feed App →
+        </button>
+        <button type="button" class="mobile-drawer-action-btn" style="border-color: #059669; color: #047857; background: #ecfdf5;" onclick="closeMobileNavDrawer(); openFoodFeedAppDownload();">
+          ⬇️ Download / Install App
         </button>
         <button type="button" class="mobile-drawer-action-btn primary" id="mobileDrawerSubmitBtn">
           🔒 Submit Innovation

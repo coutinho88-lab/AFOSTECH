@@ -3673,6 +3673,11 @@ async function openFoodFeedApp(tab = 'feed') {
   await navigateToFoodFeedApp(`?tab=${encodeURIComponent(tab)}&source=afostech`, null);
 }
 
+async function openFoodFeedAppDownload() {
+  showToast('⬇️ Opening Download & Install options...');
+  await navigateToFoodFeedApp('?tab=feed&install=1&source=afostech', null);
+}
+
 async function openTryProductModal(projectId) {
   showToast('🛒 Opening AFOSTECH Food Feed App (Marketplace)...');
   await navigateToFoodFeedApp(`?tab=marketplace&product=${encodeURIComponent(projectId)}&source=afostech`, projectId);

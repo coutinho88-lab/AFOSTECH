@@ -40,7 +40,9 @@ const AppState = {
   // Filters
   innovCat: 'all',
   profileAuthMode: 'signup',
-  profileSubTab: 'edit'
+  profileSubTab: 'edit',
+  deferredInstallPrompt: null,
+  isAppInstalled: false
 };
 
 const FEED_TOPICS = [
@@ -221,10 +223,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const portalLink = document.getElementById('openMainPortalLink');
   if (portalLink) portalLink.href = getMainPortalUrl();
 
+  registerServiceWorkerAndInstallHooks();
   setupAppEventListeners();
   await bootstrapAppData();
 
-  // Deep-link handling (?tab=marketplace&product=proj-1 or ?product=proj-1)
+  // Deep-link handling (?tab=marketplace&product=proj-1 or ?product=proj-1 or ?install=1)
   const params = new URLSearchParams(window.location.search);
   const requestedProduct = params.get('product');
   const requestedTab = params.get('tab') || (requestedProduct ? 'marketplace' : 'feed');
@@ -244,6 +247,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       openTryProductModal(requestedProduct);
     }, 150);
+  }
+
+  if (params.get('install') === '1') {
+    setTimeout(() => openDownloadAppModal(), 180);
   }
 });
 
@@ -2496,4 +2503,196 @@ async function replyToInboxMessage(msgId, event) {
   updateHeaderProfileFrame();
   renderProfileView();
   showToast('✉️ Reply sent!');
+}
+
+// ============================================================================
+// PWA INSTALL & PORTABLE APP DOWNLOAD
+// ============================================================================
+function isStandaloneMode() {
+  return Boolean(
+    (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    (typeof navigator !== 'undefined' && navigator.standalone === true)
+  );
+}
+
+function registerServiceWorkerAndInstallHooks() {
+  AppState.isAppInstalled = isStandaloneMode();
+
+  if (isHttpOrigin() && typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.register) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      AppState.deferredInstallPrompt = e;
+      syncInstallUI();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      AppState.deferredInstallPrompt = null;
+      AppState.isAppInstalled = true;
+      syncInstallUI();
+      showToast('✅ AFOSTECH Food Feed App installed!');
+    });
+  }
+
+  syncInstallUI();
+}
+
+function syncInstallUI() {
+  const banner = document.getElementById('pwaInstallBanner');
+  const headerBtn = document.getElementById('headerInstallBtn');
+  const statusEl = document.getElementById('installAppStatusText');
+  const nativeBtn = document.getElementById('nativeInstallAppBtn');
+
+  let dismissed = false;
+  try { dismissed = localStorage.getItem('afostech_install_banner_dismissed') === '1'; } catch (e) {}
+
+  if (AppState.isAppInstalled) {
+    if (banner) banner.style.display = 'none';
+    if (headerBtn) {
+      headerBtn.classList.add('installed');
+      headerBtn.innerHTML = '<span>✓</span> <span class="hide-xs">Installed</span>';
+    }
+    if (statusEl) statusEl.textContent = '✅ Running in installed standalone app mode!';
+    if (nativeBtn) nativeBtn.textContent = '✅ Already Installed on Device';
+    return;
+  }
+
+  if (banner) banner.style.display = dismissed ? 'none' : 'flex';
+  if (nativeBtn) {
+    nativeBtn.textContent = AppState.deferredInstallPrompt
+      ? '📲 Install App Now (1-Tap)'
+      : '📲 Install to Home Screen / Desktop';
+  }
+  if (statusEl) {
+    statusEl.textContent = AppState.deferredInstallPrompt
+      ? '✅ Ready for 1-tap native install on your device!'
+      : 'Install as a phone/desktop app (works offline) or download the portable HTML file below.';
+  }
+}
+
+function dismissInstallBanner() {
+  const banner = document.getElementById('pwaInstallBanner');
+  if (banner) banner.style.display = 'none';
+  try { localStorage.setItem('afostech_install_banner_dismissed', '1'); } catch (e) {}
+}
+
+function openDownloadAppModal() {
+  syncInstallUI();
+  const modal = document.getElementById('downloadAppModal');
+  if (modal) {
+    modal.classList.add('active');
+    document.body.style.overflow = 'hidden';
+  }
+}
+
+async function promptNativeInstall() {
+  if (AppState.isAppInstalled) {
+    showToast('✅ You are already using the installed app!');
+    return;
+  }
+  if (AppState.deferredInstallPrompt) {
+    AppState.deferredInstallPrompt.prompt();
+    try {
+      const choice = await AppState.deferredInstallPrompt.userChoice;
+      if (choice && choice.outcome === 'accepted') {
+        AppState.deferredInstallPrompt = null;
+        syncInstallUI();
+        closeModal();
+        showToast('📲 Installing AFOSTECH Food Feed App...');
+        return;
+      }
+    } catch (e) {}
+  }
+
+  const ua = (navigator.userAgent || '').toLowerCase();
+  if (/iphone|ipad|ipod/.test(ua)) {
+    showToast('📱 On iPhone/iPad Safari: tap Share (⬆️) -> Add to Home Screen.');
+  } else if (/android/.test(ua)) {
+    showToast('📱 On Android: tap browser menu (⋮) -> Install app / Add to Home screen, or use Option 2 below.');
+  } else {
+    showToast('💻 Click your browser address bar Install icon, or click Option 2 below to download the file.');
+  }
+}
+
+async function downloadPortableFeedApp() {
+  const btn = document.getElementById('portableDownloadBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Packaging offline app...'; }
+
+  try {
+    if (AppState.isBackendOnline || AppState.apiBase) {
+      const url = (AppState.apiBase || '') + '/api/app/download';
+      const resp = await fetch(url, { credentials: AppState.apiBase ? 'include' : 'same-origin' });
+      if (resp.ok) {
+        const blob = await resp.blob();
+        triggerBlobDownload(blob, 'AFOSTECH-FoodFeed-App.html');
+        showToast('📦 Downloaded AFOSTECH-FoodFeed-App.html!');
+        return;
+      }
+    }
+
+    // Static / GitHub Pages client-side single-file bundler from clean index.html template
+    const idxResp = await fetch('index.html');
+    let html = idxResp.ok ? await idxResp.text() : ('<!DOCTYPE html>\n' + document.documentElement.outerHTML);
+    const cssResp = await fetch('css/app-mobile.css');
+    if (cssResp.ok) {
+      const css = await cssResp.text();
+      html = html.replace(/<link[^>]*href="css\/app-mobile\.css"[^>]*>/i, `<style>\n${css}\n</style>`);
+    }
+
+    const scripts = ['js/feed-data.js', 'js/marketplace-data.js', 'js/afostech-data.js', 'js/foodfeed-app.js'];
+    for (const s of scripts) {
+      const sResp = await fetch(s);
+      if (sResp.ok) {
+        const js = (await sResp.text()).replace(/<\/script>/gi, '<\\/script>');
+        const esc = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        html = html.replace(new RegExp(`<script[^>]*src="${esc}"[^>]*>\\s*<\\/script>`, 'i'), `<script>\n${js}\n</script>`);
+      }
+    }
+
+    const blobAssetPaths = [
+      'assets/logo.jpg', 'assets/icon-192.png', 'assets/feed_avocado.svg', 'assets/feed_bioplastic.svg',
+      'assets/feed_bsf_protein.svg', 'assets/feed_microfluidizer.svg', 'assets/biochitowrap.svg',
+      'assets/spirocracker.svg', 'assets/moringavita.svg', 'assets/enzibrew.svg',
+      'assets/pulsegel.svg', 'assets/progrub.svg', 'assets/aquacrisp.svg', 'assets/mobiyog.svg'
+    ];
+    for (const ap of blobAssetPaths) {
+      try {
+        const aResp = await fetch(ap);
+        if (aResp.ok) {
+          const b64 = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            aResp.blob().then(b => reader.readAsDataURL(b));
+          });
+          if (typeof b64 === 'string') {
+            html = html.split(ap).join(b64);
+          }
+        }
+      } catch (e) {}
+    }
+
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    triggerBlobDownload(blob, 'AFOSTECH-FoodFeed-App.html');
+    showToast('📦 Downloaded offline AFOSTECH-FoodFeed-App.html!');
+  } catch (err) {
+    showToast('⚠️ Download failed: ' + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '⬇️ Download AFOSTECH-FoodFeed-App.html'; }
+  }
+}
+
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 500);
 }

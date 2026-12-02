@@ -454,4 +454,22 @@ test('Phone App supports public account creation, profile editing, feed media+ca
   const delPostRes = await api(`/api/feed/posts/${createdPostId}`, { method: 'DELETE', token: guestToken });
   assert.equal(delPostRes.status, 200);
   assert.equal(delPostRes.json.ok, true);
+
+  // 5. Verify PWA Downloadable Manifest, Service Worker & Portable Single-File App Download
+  const manRes = await fetch(`${baseUrl}/foodfeed-app/manifest.webmanifest`);
+  assert.equal(manRes.status, 200);
+  const manJson = await manRes.json();
+  assert.equal(manJson.display, 'standalone');
+  assert.ok(manJson.icons.some(i => i.src === 'assets/icon-192.png' && i.type === 'image/png'));
+
+  const swRes = await fetch(`${baseUrl}/foodfeed-app/sw.js`);
+  assert.equal(swRes.status, 200);
+  const swText = await swRes.text();
+  assert.ok(swText.includes('afostech-foodfeed'));
+
+  const dlRes = await fetch(`${baseUrl}/api/app/download`);
+  assert.equal(dlRes.status, 200);
+  assert.ok((dlRes.headers.get('content-disposition') || '').includes('AFOSTECH-FoodFeed-App.html'));
+  const dlHtml = await dlRes.text();
+  assert.ok(dlHtml.includes('bootstrapAppData') && dlHtml.includes('data:image/png;base64,'));
 });

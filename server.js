@@ -541,9 +541,52 @@ function serveStaticFile(res, baseDir, relPath) {
   }
   const ext = path.extname(absPath).toLowerCase();
   const mime = MIME_TYPES[ext] || 'application/octet-stream';
-  res.writeHead(200, { 'Content-Type': mime });
+  const headers = { 'Content-Type': mime };
+  if (path.basename(absPath) === 'sw.js' || ext === '.webmanifest') {
+    headers['Cache-Control'] = 'no-cache';
+  }
+  res.writeHead(200, headers);
   fs.createReadStream(absPath).pipe(res);
   return true;
+}
+
+function buildPortableFoodFeedHtml() {
+  const feedDir = fs.existsSync(path.join(FOODFEED_SIBLING_DIR, 'index.html'))
+    ? FOODFEED_SIBLING_DIR
+    : path.join(ROOT_DIR, 'foodfeed-app');
+  const indexPath = path.join(feedDir, 'index.html');
+  if (!fs.existsSync(indexPath)) return null;
+
+  let html = fs.readFileSync(indexPath, 'utf8');
+  html = html.replace(/<link[^>]*rel="manifest"[^>]*>\s*/i, '');
+
+  const cssPath = path.join(feedDir, 'css', 'app-mobile.css');
+  if (fs.existsSync(cssPath)) {
+    const css = fs.readFileSync(cssPath, 'utf8');
+    html = html.replace(/<link[^>]*href="css\/app-mobile\.css"[^>]*>/i, `<style>\n${css}\n</style>`);
+  }
+
+  for (const scriptRel of ['js/feed-data.js', 'js/marketplace-data.js', 'js/afostech-data.js', 'js/foodfeed-app.js']) {
+    const scriptPath = path.join(feedDir, scriptRel);
+    if (fs.existsSync(scriptPath)) {
+      const js = fs.readFileSync(scriptPath, 'utf8').replace(/<\/script>/gi, '<\\/script>');
+      const escaped = scriptRel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      html = html.replace(new RegExp(`<script[^>]*src="${escaped}"[^>]*>\\s*<\\/script>`, 'i'), `<script>\n${js}\n</script>`);
+    }
+  }
+
+  const assetsDir = path.join(feedDir, 'assets');
+  if (fs.existsSync(assetsDir)) {
+    for (const fileName of fs.readdirSync(assetsDir)) {
+      const ext = path.extname(fileName).toLowerCase();
+      const mime = MIME_TYPES[ext];
+      if (!mime || !mime.startsWith('image/')) continue;
+      const b64 = fs.readFileSync(path.join(assetsDir, fileName)).toString('base64');
+      html = html.split(`assets/${fileName}`).join(`data:${mime};base64,${b64}`);
+    }
+  }
+
+  return html;
 }
 
 function createAppServer(options = {}) {
@@ -1780,6 +1823,20 @@ function createAppServer(options = {}) {
           savedPostsCount,
           myPostsCount
         });
+      }
+
+      if (pathname === '/api/app/download' && method === 'GET') {
+        const portableHtml = buildPortableFoodFeedHtml();
+        if (!portableHtml) {
+          return sendJson(res, 404, { error: 'Food Feed App bundle not found on server.' });
+        }
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="AFOSTECH-FoodFeed-App.html"',
+          'Cache-Control': 'no-store'
+        });
+        res.end(portableHtml);
+        return;
       }
 
       if (pathname === '/api/marketplace/orders' && method === 'GET') {

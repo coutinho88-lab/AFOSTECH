@@ -1,21 +1,40 @@
 {
-  "name": "AFOSTECH Food Science App",
-  "short_name": "AFOSTECH",
-  "description": "Public food science feed, student innovation marketplace, and AFOSTECH research portal.",
-  "start_url": "index.html",
+  "id": "./",
+  "name": "AFOSTECH Food Science Feed App",
+  "short_name": "AFOSTECH Feed",
+  "description": "Public food science community feed, AFOSTECH student innovation marketplace, research theses, and innovator profiles.",
+  "start_url": "./index.html?source=pwa",
+  "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
   "background_color": "#f8fafc",
   "theme_color": "#059669",
+  "categories": ["education", "food", "social", "shopping"],
   "icons": [
     {
-      "src": "assets/logo.jpg",
+      "src": "assets/icon-192.png",
       "sizes": "192x192",
-      "type": "image/jpeg"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "assets/logo.jpg",
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/icon-512.png",
       "sizes": "512x512",
-      "type": "image/jpeg"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

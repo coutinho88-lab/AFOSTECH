@@ -9,6 +9,8 @@
   <title>AFOSTECH App | Food Feed, Marketplace &amp; Innovations</title>
   <meta name="description" content="AFOSTECH Phone App: Public food science community feed, AFOSTECH innovations marketplace, research theses, and innovator profiles.">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="assets/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -35,6 +37,10 @@
       </div>
 
       <div class="app-header-right">
+        <button type="button" class="app-install-pill" id="headerInstallBtn" onclick="openDownloadAppModal()" title="Download or Install AFOSTECH Food Feed App">
+          <span>⬇️</span> <span class="hide-xs">Download</span>
+        </button>
+
         <button type="button" class="app-compose-pill js-open-create-post" id="headerPostBtn" title="Post photo, video, or text">
           <span>+</span> Post
         </button>
@@ -79,6 +85,9 @@
       </button>
       <button type="button" class="drawer-nav-item" data-app-tab="profile">
         <span>🖼️</span> <span class="drawer-nav-label">My Profile &amp; Account</span> <span class="drawer-chevron">›</span>
+      </button>
+      <button type="button" class="drawer-nav-item" id="drawerDownloadAppBtn" onclick="closeAppDrawer(); openDownloadAppModal();">
+        <span>⬇️</span> <span class="drawer-nav-label">Download / Install App</span> <span class="drawer-chevron">›</span>
       </button>
 
       <button type="button" class="drawer-nav-item" id="drawerJoinAfostechBtn" data-app-tab="portal">
@@ -135,6 +144,21 @@
          ----------------------------------------------------------------------- -->
     <section id="feedView" class="app-view active">
       <div class="app-shell-container">
+
+        <!-- Smart Phone & Desktop Download / Install Banner -->
+        <div class="pwa-install-banner" id="pwaInstallBanner">
+          <div class="pwa-banner-left">
+            <img src="assets/icon-192.png" alt="AFOSTECH Feed App Icon" class="pwa-banner-icon">
+            <div style="min-width:0;">
+              <div class="pwa-banner-title">Install AFOSTECH Food Feed App</div>
+              <div class="pwa-banner-sub" id="pwaBannerSub">Add to your phone home screen or download for offline access.</div>
+            </div>
+          </div>
+          <div class="pwa-banner-actions">
+            <button type="button" class="pwa-banner-btn primary" onclick="openDownloadAppModal()">⬇️ Get App</button>
+            <button type="button" class="pwa-banner-close" onclick="dismissInstallBanner()" aria-label="Dismiss install banner">&times;</button>
+          </div>
+        </div>
 
         <!-- Composer Quick Prompt Card -->
         <div class="feed-quick-composer">
@@ -770,6 +794,52 @@
             <button type="submit" class="btn-primary">Index Thesis to AFOSTECH →</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Download / Install Phone App Modal -->
+  <div id="downloadAppModal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3>⬇️ Download AFOSTECH Food Feed App</h3>
+          <p class="modal-subtitle">Install on Android, iPhone, or Windows, or save an offline portable build</p>
+        </div>
+        <button type="button" class="modal-close-btn js-modal-close">&times;</button>
+      </div>
+      <div class="modal-content">
+        <div class="download-option-card primary-card">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+            <img src="assets/icon-192.png" alt="AFOSTECH App" style="width:48px;height:48px;border-radius:12px;flex-shrink:0;">
+            <div>
+              <div style="font-weight:900;font-size:0.98rem;color:var(--navy);">📲 Option 1: Install as Phone / PC App (PWA)</div>
+              <div id="installAppStatusText" style="font-size:0.78rem;color:var(--primary-dark);font-weight:700;">Works offline with a home-screen icon and live AFOSTECH sync.</div>
+            </div>
+          </div>
+          <button type="button" id="nativeInstallAppBtn" class="btn-primary" style="width:100%;" onclick="promptNativeInstall()">
+            📲 Install to Home Screen / Desktop
+          </button>
+        </div>
+
+        <div class="download-option-card">
+          <div style="font-weight:900;font-size:0.92rem;color:var(--navy);margin-bottom:4px;">📦 Option 2: Direct Offline File Download (.html)</div>
+          <p style="font-size:0.78rem;color:var(--slate);margin-bottom:10px;">
+            Download a single self-contained file (<code>AFOSTECH-FoodFeed-App.html</code>) directly to your device&rsquo;s Downloads folder. Opens on any phone or computer with zero setup.
+          </p>
+          <button type="button" id="portableDownloadBtn" class="btn-outline" style="width:100%;font-weight:800;" onclick="downloadPortableFeedApp()">
+            ⬇️ Download AFOSTECH-FoodFeed-App.html
+          </button>
+        </div>
+
+        <div class="download-steps-list" id="installDeviceGuide">
+          <div style="font-weight:900;font-size:0.82rem;color:var(--navy);margin-bottom:6px;">📱 Quick Phone Install Steps</div>
+          <ul style="font-size:0.77rem;color:var(--slate);padding-left:18px;display:flex;flex-direction:column;gap:5px;">
+            <li><strong>Android (Chrome / Brave / Edge):</strong> Tap <strong>Install to Home Screen</strong> above, or tap browser menu <strong>⋮ &rarr; Install app / Add to Home screen</strong>.</li>
+            <li><strong>iPhone / iPad (Safari):</strong> Tap the <strong>Share (⬆️)</strong> button at the bottom of Safari and choose <strong>Add to Home Screen</strong>.</li>
+            <li><strong>Desktop (Chrome / Edge):</strong> Click the <strong>Install app</strong> icon in the address bar or use Option 2 above.</li>
+          </ul>
+        </div>
       </div>
     </div>
   </div>
