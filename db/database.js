@@ -372,6 +372,12 @@ function createDatabase(dbPath = DB_PATH) {
   try {
     db.exec('ALTER TABLE feed_messages ADD COLUMN replies_json TEXT;');
   } catch (e) {}
+  try {
+    db.exec('ALTER TABLE users ADD COLUMN rights_json TEXT;');
+  } catch (e) {}
+  try {
+    db.exec('ALTER TABLE app_accounts ADD COLUMN rights_json TEXT;');
+  } catch (e) {}
 
   return db;
 }

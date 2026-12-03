@@ -560,3 +560,131 @@ test('Phone App supports public account creation, profile editing, feed media+ca
   const unlockedGold = await api('/api/app/bootstrap', { token: guestToken });
   assert.equal(unlockedGold.json.appUser.linkedAfostechUser.verified, true);
 });
+
+test('Admin user directory lists all users and enforces Admin vs Secretariat role & rights assignment', async () => {
+  const adminLogin = await api('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'admin@afostech-students.org', password: 'admin123' })
+  });
+  assert.equal(adminLogin.status, 200);
+  const adminToken = adminLogin.json.token;
+  assert.ok(Array.isArray(adminLogin.json.user.rights));
+  assert.equal(adminLogin.json.user.rights.includes('admin'), true);
+
+  // Create a fresh community Phone App user
+  const appSignup = await api('/api/app/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: 'Grace Osei',
+      profession: 'Dairy Microbiologist',
+      email: 'grace.osei@foodsci.org',
+      password: 'gracepass123',
+      about: 'Fermentation research'
+    })
+  });
+  assert.equal(appSignup.status, 201);
+  const graceAppToken = appSignup.json.token;
+
+  const dash = await api('/api/staff/dashboard', { token: adminToken });
+  assert.equal(dash.status, 200);
+  assert.ok(Array.isArray(dash.json.managedUsers));
+  assert.ok(dash.json.stats.totalManagedUsers >= dash.json.managedUsers.length);
+
+  const graceEntry = dash.json.managedUsers.find(u => u.email === 'grace.osei@foodsci.org');
+  assert.ok(graceEntry);
+  assert.equal(graceEntry.rolePreset, 'community');
+  assert.equal(graceEntry.hasAppAccount, true);
+  assert.equal(graceEntry.hasPortalAccount, false);
+
+  // Admin promotes Grace from Community User -> Secretariat Official
+  const promoteSec = await api('/api/staff/users/rights', {
+    method: 'POST',
+    token: adminToken,
+    body: JSON.stringify({
+      appAccountId: graceEntry.appAccountId,
+      email: graceEntry.email,
+      preset: 'secretariat',
+      staffRole: 'Regional Secretariat Officer'
+    })
+  });
+  assert.equal(promoteSec.status, 200);
+  assert.equal(promoteSec.json.user.role, 'staff');
+  assert.equal(promoteSec.json.user.rolePreset, 'secretariat');
+  assert.equal(promoteSec.json.user.staffRole, 'Regional Secretariat Officer');
+  assert.equal(promoteSec.json.user.rights.includes('secretariat'), true);
+  assert.equal(promoteSec.json.user.rights.includes('admin'), false);
+
+  // Promoted Secretariat user logs into web portal & Admin dashboard using her App password
+  const graceWebLogin = await api('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'grace.osei@foodsci.org', password: 'gracepass123' })
+  });
+  assert.equal(graceWebLogin.status, 200);
+  assert.equal(graceWebLogin.json.user.role, 'staff');
+  assert.equal(graceWebLogin.json.user.rights.includes('secretariat'), true);
+  assert.equal(graceWebLogin.json.user.rights.includes('admin'), false);
+  const graceStaffToken = graceWebLogin.json.token;
+
+  const graceDash = await api('/api/staff/dashboard', { token: graceStaffToken });
+  assert.equal(graceDash.status, 200);
+
+  // Secretariat user WITHOUT 'admin' right cannot mutate user rights (403)
+  const forbiddenChange = await api('/api/staff/users/rights', {
+    method: 'POST',
+    token: graceStaffToken,
+    body: JSON.stringify({
+      email: 'grace.osei@foodsci.org',
+      preset: 'admin'
+    })
+  });
+  assert.equal(forbiddenChange.status, 403);
+
+  // Admin self-revocation safety check (400)
+  const selfRevoke = await api('/api/staff/users/rights', {
+    method: 'POST',
+    token: adminToken,
+    body: JSON.stringify({
+      userId: adminLogin.json.user.id,
+      preset: 'secretariat'
+    })
+  });
+  assert.equal(selfRevoke.status, 400);
+
+  // Admin promotes Grace to Admin, verifies access, then demotes her back to Community User
+  const promoteAdmin = await api('/api/staff/users/rights', {
+    method: 'POST',
+    token: adminToken,
+    body: JSON.stringify({
+      userId: promoteSec.json.user.userId,
+      email: 'grace.osei@foodsci.org',
+      preset: 'admin'
+    })
+  });
+  assert.equal(promoteAdmin.status, 200);
+  assert.equal(promoteAdmin.json.user.rolePreset, 'admin');
+  assert.equal(promoteAdmin.json.user.rights.includes('admin'), true);
+
+  const demoteCommunity = await api('/api/staff/users/rights', {
+    method: 'POST',
+    token: adminToken,
+    body: JSON.stringify({
+      userId: promoteSec.json.user.userId,
+      email: 'grace.osei@foodsci.org',
+      preset: 'community'
+    })
+  });
+  assert.equal(demoteCommunity.status, 200);
+  assert.equal(demoteCommunity.json.user.rolePreset, 'community');
+  assert.equal(demoteCommunity.json.user.hasPortalAccount, false);
+
+  // Demoted Community user can no longer sign into web portal / admin, and app loses member access
+  const graceBlockedLogin = await api('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'grace.osei@foodsci.org', password: 'gracepass123' })
+  });
+  assert.equal(graceBlockedLogin.status, 403);
+
+  const graceAppBoot = await api('/api/app/bootstrap', { token: graceAppToken });
+  assert.equal(graceAppBoot.status, 200);
+  assert.equal(graceAppBoot.json.canAccessMemberSections, false);
+});

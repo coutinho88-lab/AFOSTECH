@@ -94,6 +94,165 @@ function safeJsonParse(str, fallback) {
   }
 }
 
+const ALL_ADMIN_RIGHTS = [
+  'admin',
+  'secretariat',
+  'verify_innovators',
+  'moderate_feed',
+  'manage_marketplace',
+  'submit_innovations'
+];
+
+const ROLE_RIGHTS_PRESETS = {
+  admin: ['admin', 'secretariat', 'verify_innovators', 'moderate_feed', 'manage_marketplace', 'submit_innovations'],
+  secretariat: ['secretariat', 'verify_innovators', 'moderate_feed', 'manage_marketplace', 'submit_innovations'],
+  moderator: ['moderate_feed', 'verify_innovators'],
+  verified_innovator: ['submit_innovations'],
+  innovator: ['submit_innovations'],
+  community: []
+};
+
+function sanitizeRightsArray(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  for (const r of list) {
+    if (typeof r === 'string' && ALL_ADMIN_RIGHTS.includes(r)) {
+      seen.add(r);
+    }
+  }
+  return Array.from(seen);
+}
+
+function resolveUserRights(row) {
+  if (!row) return [];
+  if (row.rights_json !== null && row.rights_json !== undefined && String(row.rights_json).trim() !== '') {
+    const parsed = safeJsonParse(row.rights_json, null);
+    if (Array.isArray(parsed)) {
+      return sanitizeRightsArray(parsed);
+    }
+  }
+  if (row.role === 'staff') {
+    return [...ROLE_RIGHTS_PRESETS.admin];
+  }
+  if (row.role === 'innovator') {
+    if (row.membership_status === 'Pending Institutional Confirmation' || row.membership_status === 'Community Account') {
+      return [];
+    }
+    return ['submit_innovations'];
+  }
+  return [];
+}
+
+function hasAdminRight(user, right) {
+  if (!user || !Array.isArray(user.rights)) return false;
+  return user.rights.includes(right);
+}
+
+function deriveRolePreset(entry) {
+  const rights = Array.isArray(entry.rights) ? entry.rights : [];
+  if (entry.membershipStatus === 'Community Account' || (!entry.hasPortalAccount && !rights.some(r => ['admin', 'secretariat', 'moderate_feed', 'submit_innovations'].includes(r)))) {
+    return 'community';
+  }
+  if (entry.role === 'staff') {
+    if (rights.includes('admin')) return 'admin';
+    if (rights.includes('secretariat')) return 'secretariat';
+    return 'moderator';
+  }
+  if (entry.verified) return 'verified_innovator';
+  return 'innovator';
+}
+
+function buildManagedUsers(db) {
+  const userRows = db.prepare('SELECT * FROM users ORDER BY created_at DESC').all();
+  const appRows = db.prepare('SELECT * FROM app_accounts ORDER BY created_at DESC').all();
+  const entries = [];
+  const byEmail = new Map();
+  const byUserId = new Map();
+
+  for (const u of userRows) {
+    const rights = resolveUserRights(u);
+    const entry = {
+      key: u.email ? `email:${u.email.toLowerCase()}` : `user:${u.id}`,
+      userId: u.id,
+      appAccountId: null,
+      name: u.name,
+      email: u.email,
+      role: u.membership_status === 'Community Account' ? 'community' : u.role,
+      staffRole: u.staff_role || '',
+      department: u.department || '',
+      universityId: u.university_id || '',
+      universityName: u.university_name || '',
+      universityShortName: u.university_short_name || '',
+      admissionNo: u.admission_no || '',
+      degree: u.degree || '',
+      yearOfStudy: u.year_of_study || '',
+      membershipStatus: u.membership_status || 'Authenticated Member',
+      institutionalVerified: Boolean(u.institutional_verified),
+      verified: Boolean(u.verified),
+      boardOfHonour: Boolean(u.board_of_honour),
+      rights,
+      hasPortalAccount: u.membership_status !== 'Community Account',
+      hasAppAccount: false,
+      profession: u.staff_role || (u.degree ? `${u.degree} Innovator` : 'Consortium Member'),
+      createdAt: u.registered_at || u.created_at || ''
+    };
+    entry.rolePreset = deriveRolePreset(entry);
+    entries.push(entry);
+    byUserId.set(u.id, entry);
+    if (u.email) byEmail.set(u.email.toLowerCase(), entry);
+  }
+
+  for (const a of appRows) {
+    let entry = null;
+    if (a.linked_afostech_user_id && byUserId.has(a.linked_afostech_user_id)) {
+      entry = byUserId.get(a.linked_afostech_user_id);
+    } else if (a.email && byEmail.has(a.email.toLowerCase())) {
+      entry = byEmail.get(a.email.toLowerCase());
+    }
+
+    if (entry) {
+      entry.hasAppAccount = true;
+      entry.appAccountId = a.id;
+      if (a.profession && entry.role === 'community') {
+        entry.profession = a.profession;
+      }
+      entry.rolePreset = deriveRolePreset(entry);
+    } else {
+      const appRights = resolveUserRights({ role: 'community', rights_json: a.rights_json });
+      const entryNew = {
+        key: a.email ? `email:${a.email.toLowerCase()}` : `app:${a.id}`,
+        userId: null,
+        appAccountId: a.id,
+        name: a.name,
+        email: a.email,
+        role: 'community',
+        staffRole: '',
+        department: 'Feed Community',
+        universityId: '',
+        universityName: '',
+        universityShortName: '',
+        admissionNo: '',
+        degree: '',
+        yearOfStudy: '',
+        membershipStatus: 'Community Account',
+        institutionalVerified: false,
+        verified: false,
+        boardOfHonour: false,
+        rights: appRights,
+        hasPortalAccount: false,
+        hasAppAccount: true,
+        profession: a.profession || 'Food Science Enthusiast',
+        createdAt: a.created_at || ''
+      };
+      entryNew.rolePreset = deriveRolePreset(entryNew);
+      entries.push(entryNew);
+      if (a.email) byEmail.set(a.email.toLowerCase(), entryNew);
+    }
+  }
+
+  return entries;
+}
+
 function mapUserRow(row, includePrivate = false) {
   if (!row) return null;
   const user = {
@@ -122,11 +281,13 @@ function mapUserRow(row, includePrivate = false) {
     publicSafetyCertified: Boolean(row.public_safety_certified),
     investorAsk: safeJsonParse(row.investor_ask_json, null),
     inquiriesCount: row.inquiries_count || 0,
-    registeredAt: row.registered_at
+    registeredAt: row.registered_at,
+    rights: resolveUserRights(row)
   };
   if (!includePrivate) {
     // Public roster view keeps non-sensitive showcase data
     delete user.staffRole;
+    delete user.rights;
   }
   return user;
 }
@@ -231,7 +392,7 @@ function resolveLinkedAfostechUser(db, email, linkedUserId) {
   if (!row && email) {
     row = db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)').get(email);
   }
-  if (!row) return null;
+  if (!row || row.membership_status === 'Community Account') return null;
   return mapUserRow(row, true);
 }
 
@@ -239,7 +400,7 @@ function mapAppAccountRow(row, db) {
   if (!row) return null;
   const linked = resolveLinkedAfostechUser(db, row.email, row.linked_afostech_user_id);
   const canSubmitAFOSTECH = Boolean(
-    linked && (linked.role === 'staff' || (linked.role === 'innovator' && linked.membershipStatus !== 'Pending Institutional Confirmation'))
+    linked && (linked.role === 'staff' || (linked.role === 'innovator' && linked.membershipStatus !== 'Pending Institutional Confirmation' && linked.membershipStatus !== 'Community Account'))
   );
   return {
     id: row.id,
@@ -249,7 +410,7 @@ function mapAppAccountRow(row, db) {
     phone: row.phone || '',
     about: row.about || '',
     avatarUrl: row.avatar_url || '',
-    linkedAfostechUserId: linked ? linked.id : (row.linked_afostech_user_id || null),
+    linkedAfostechUserId: linked ? linked.id : null,
     linkedAfostechUser: linked ? {
       id: linked.id,
       name: linked.name,
@@ -265,6 +426,7 @@ function mapAppAccountRow(row, db) {
     } : null,
     isAFOSTECHLinked: Boolean(linked),
     canSubmitAFOSTECH,
+    rights: linked ? (linked.rights || []) : resolveUserRights({ role: 'community', rights_json: row.rights_json }),
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -650,7 +812,7 @@ function createAppServer(options = {}) {
 
   function ensureAppAccountForAfostechUser(afUserRow) {
     if (!afUserRow) return null;
-    if (afUserRow.role === 'innovator' && afUserRow.membership_status === 'Pending Institutional Confirmation') {
+    if (afUserRow.role === 'innovator' && (afUserRow.membership_status === 'Pending Institutional Confirmation' || afUserRow.membership_status === 'Community Account')) {
       return null;
     }
     let appRow = db.prepare('SELECT * FROM app_accounts WHERE linked_afostech_user_id = ? OR LOWER(email) = LOWER(?)').get(
@@ -691,7 +853,7 @@ function createAppServer(options = {}) {
     const payload = verifyToken(token, secret);
     if (payload && payload.sub && payload.type !== 'app') {
       const row = db.prepare('SELECT * FROM users WHERE id = ?').get(payload.sub);
-      if (row) return mapUserRow(row, true);
+      if (row && row.membership_status !== 'Community Account') return mapUserRow(row, true);
     }
     // Unified SSO: if signed into the Phone App with a verified linked AFOSTECH account, resolve Web user seamlessly
     const appPayload = verifyToken(appToken, secret);
@@ -797,8 +959,8 @@ function createAppServer(options = {}) {
         }
         const theses = thesesRows.map(t => mapThesisRow(t, commentsByThesis[t.id] || []));
 
-        // Public innovators showcase (only role = 'innovator' and non-pending, OR all innovators sanitized for public showcase)
-        const innovatorRows = db.prepare("SELECT * FROM users WHERE role = 'innovator' AND membership_status != 'Pending Institutional Confirmation'").all();
+        // Public innovators showcase (exclude pending & demoted community accounts)
+        const innovatorRows = db.prepare("SELECT * FROM users WHERE role = 'innovator' AND membership_status != 'Pending Institutional Confirmation' AND membership_status != 'Community Account'").all();
         const innovators = innovatorRows.map(r => mapUserRow(r, false));
 
         const news = db.prepare('SELECT * FROM news').all().map(n => ({
@@ -851,6 +1013,13 @@ function createAppServer(options = {}) {
           return sendJson(res, 403, {
             error: 'Enrollment Pending: Your student account is currently awaiting confirmation from your university.',
             code: 'PENDING_ENROLLMENT'
+          });
+        }
+
+        if (userRow.membership_status === 'Community Account') {
+          return sendJson(res, 403, {
+            error: 'Portal access has been restricted to Feed Community only. Contact an AFOSTECH Administrator to restore portal access.',
+            code: 'COMMUNITY_ONLY'
           });
         }
 
@@ -2069,7 +2238,7 @@ function createAppServer(options = {}) {
         if (pathname === '/api/staff/dashboard' && method === 'GET') {
           const partnershipRequests = db.prepare('SELECT * FROM partnership_requests ORDER BY created_at DESC').all().map(mapPartnershipRow);
           const verificationDispatches = db.prepare('SELECT * FROM verification_dispatches ORDER BY created_at DESC').all().map(mapDispatchRow);
-          const innovators = db.prepare("SELECT * FROM users WHERE role = 'innovator' ORDER BY created_at DESC").all().map(r => mapUserRow(r, true));
+          const innovators = db.prepare("SELECT * FROM users WHERE role = 'innovator' AND membership_status != 'Community Account' ORDER BY created_at DESC").all().map(r => mapUserRow(r, true));
           const investorInquiries = db.prepare('SELECT * FROM investor_inquiries ORDER BY created_at DESC').all();
           const universities = db.prepare('SELECT * FROM universities ORDER BY rank ASC').all().map(mapUniversityRow);
           const projects = db.prepare('SELECT * FROM projects ORDER BY featured DESC, upvotes DESC').all().map(mapProjectRow);
@@ -2081,6 +2250,7 @@ function createAppServer(options = {}) {
           const feedPosts = db.prepare('SELECT * FROM feed_posts ORDER BY rowid DESC').all().map(p => mapFeedPostRow(p, [], new Set(), new Set()));
           const marketplaceOrders = db.prepare('SELECT * FROM marketplace_orders ORDER BY rowid DESC').all().map(mapMarketplaceOrderRow);
           const appAccounts = db.prepare('SELECT * FROM app_accounts ORDER BY created_at DESC').all().map(r => mapAppAccountRow(r, db));
+          const managedUsers = buildManagedUsers(db);
 
           const stats = {
             totalUniversities: universities.length,
@@ -2092,6 +2262,8 @@ function createAppServer(options = {}) {
             totalTheses: theses.length,
             totalFeedPosts: feedPosts.length,
             totalAppAccounts: appAccounts.length,
+            totalManagedUsers: managedUsers.length,
+            totalStaffAdmins: managedUsers.filter(u => (u.rights || []).includes('admin')).length,
             totalOrders: marketplaceOrders.length,
             totalSalesUSD: Number(marketplaceOrders.reduce((s, o) => s + Number(o.totalUSD || 0), 0).toFixed(2)),
             innovatorPayoutUSD: Number(marketplaceOrders.reduce((s, o) => s + Number(o.studentPayoutUSD || 0), 0).toFixed(2)),
@@ -2110,7 +2282,190 @@ function createAppServer(options = {}) {
             feedPosts,
             marketplaceOrders,
             appAccounts,
+            managedUsers,
             stats
+          });
+        }
+
+        if (pathname === '/api/staff/users' && method === 'GET') {
+          const managedUsers = buildManagedUsers(db);
+          return sendJson(res, 200, {
+            users: managedUsers,
+            presets: ROLE_RIGHTS_PRESETS,
+            availableRights: ALL_ADMIN_RIGHTS
+          });
+        }
+
+        if (pathname === '/api/staff/users/rights' && method === 'POST') {
+          if (!hasAdminRight(currentUser, 'admin')) {
+            return sendJson(res, 403, { error: 'Forbidden: Only users with Admin rights can assign or modify user roles and permissions.' });
+          }
+
+          const body = await readJsonBody(req);
+          const userIdParam = (body.userId || '').trim();
+          const appAccountIdParam = (body.appAccountId || '').trim();
+          const emailParam = (body.email || '').trim().toLowerCase();
+          const presetParam = (body.preset || '').trim();
+          const customStaffRole = (body.staffRole || '').trim();
+
+          if (presetParam && !Object.prototype.hasOwnProperty.call(ROLE_RIGHTS_PRESETS, presetParam)) {
+            return sendJson(res, 400, { error: 'Invalid role preset specified.' });
+          }
+
+          let nextRights;
+          if (Array.isArray(body.rights)) {
+            nextRights = sanitizeRightsArray(body.rights);
+          } else if (presetParam && ROLE_RIGHTS_PRESETS[presetParam]) {
+            nextRights = [...ROLE_RIGHTS_PRESETS[presetParam]];
+          } else {
+            return sendJson(res, 400, { error: 'Valid role preset or rights array is required.' });
+          }
+
+          let userRow = null;
+          if (userIdParam) {
+            userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(userIdParam);
+          }
+          if (!userRow && emailParam) {
+            userRow = db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)').get(emailParam);
+          }
+
+          let appRow = null;
+          if (appAccountIdParam) {
+            appRow = db.prepare('SELECT * FROM app_accounts WHERE id = ?').get(appAccountIdParam);
+          }
+          if (!appRow && userRow) {
+            appRow = db.prepare('SELECT * FROM app_accounts WHERE linked_afostech_user_id = ? OR LOWER(email) = LOWER(?)').get(
+              userRow.id, userRow.email
+            );
+          } else if (!appRow && emailParam) {
+            appRow = db.prepare('SELECT * FROM app_accounts WHERE LOWER(email) = LOWER(?)').get(emailParam);
+          }
+
+          if (!userRow && !appRow) {
+            return sendJson(res, 404, { error: 'Target user account not found.' });
+          }
+
+          const targetEmail = ((userRow && userRow.email) || (appRow && appRow.email) || emailParam || '').toLowerCase();
+          const isSelf = Boolean(
+            (userRow && userRow.id === currentUser.id) ||
+            (currentUser.email && targetEmail && currentUser.email.toLowerCase() === targetEmail)
+          );
+          if (isSelf && (!nextRights.includes('admin') || presetParam === 'community' || presetParam === 'innovator' || presetParam === 'verified_innovator')) {
+            return sendJson(res, 400, { error: 'Safety guard: You cannot revoke your own Admin right.' });
+          }
+
+          const grantsStaff =
+            presetParam === 'admin' ||
+            presetParam === 'secretariat' ||
+            presetParam === 'moderator' ||
+            nextRights.includes('admin') ||
+            nextRights.includes('secretariat') ||
+            nextRights.includes('moderate_feed');
+
+          const isCommunityPreset = presetParam === 'community' && !grantsStaff && !nextRights.includes('submit_innovations');
+
+          const rightsJsonStr = JSON.stringify(nextRights);
+
+          if (isCommunityPreset) {
+            if (userRow) {
+              db.prepare(`
+                UPDATE users
+                SET role = 'innovator',
+                    staff_role = NULL,
+                    membership_status = 'Community Account',
+                    institutional_verified = 0,
+                    verified = 0,
+                    board_of_honour = 0,
+                    rights_json = '[]'
+                WHERE id = ?
+              `).run(userRow.id);
+              db.prepare('UPDATE app_accounts SET linked_afostech_user_id = NULL, rights_json = ? WHERE linked_afostech_user_id = ? OR LOWER(email) = LOWER(?)').run(
+                rightsJsonStr, userRow.id, userRow.email || targetEmail
+              );
+            } else if (appRow) {
+              db.prepare('UPDATE app_accounts SET linked_afostech_user_id = NULL, rights_json = ? WHERE id = ?').run(rightsJsonStr, appRow.id);
+            }
+          } else {
+            const targetRole = grantsStaff ? 'staff' : 'innovator';
+            const isVerifiedInnovator = targetRole === 'innovator' && (
+              presetParam === 'verified_innovator' ||
+              (!presetParam && userRow && Boolean(userRow.verified))
+            );
+            const resolvedStaffRole = grantsStaff
+              ? (customStaffRole || (userRow && userRow.staff_role) || (nextRights.includes('admin') ? 'System Administrator' : (nextRights.includes('secretariat') ? 'Secretariat Official' : 'Consortium Moderator')))
+              : null;
+            const membershipStatus = grantsStaff ? 'Staff Official' : 'Authenticated Member';
+            const verifiedFlag = (grantsStaff || isVerifiedInnovator) ? 1 : 0;
+            const bohFlag = (!grantsStaff && isVerifiedInnovator) ? 1 : 0;
+
+            if (!userRow && appRow) {
+              const newUserId = grantsStaff
+                ? `staff-${Date.now()}-${Math.floor(100 + Math.random() * 899)}`
+                : `inn-${Date.now()}-${Math.floor(100 + Math.random() * 899)}`;
+              const dept = grantsStaff ? 'Consortium Secretariat' : 'Food Science & Technology';
+              db.prepare(`
+                INSERT INTO users (
+                  id, name, email, password_hash, role, staff_role, department,
+                  membership_status, institutional_verified, verified, board_of_honour,
+                  bio, public_safety_certified, registered_at, rights_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1, ?, ?)
+              `).run(
+                newUserId,
+                appRow.name,
+                appRow.email,
+                appRow.password_hash,
+                targetRole,
+                resolvedStaffRole,
+                dept,
+                membershipStatus,
+                verifiedFlag,
+                bohFlag,
+                appRow.about || appRow.profession || 'AFOSTECH Consortium Member',
+                new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+                rightsJsonStr
+              );
+              userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(newUserId);
+            } else if (userRow) {
+              db.prepare(`
+                UPDATE users
+                SET role = ?,
+                    staff_role = ?,
+                    department = COALESCE(NULLIF(department, ''), ?),
+                    membership_status = ?,
+                    institutional_verified = 1,
+                    verified = ?,
+                    board_of_honour = ?,
+                    rights_json = ?
+                WHERE id = ?
+              `).run(
+                targetRole,
+                resolvedStaffRole,
+                grantsStaff ? 'Consortium Secretariat' : 'Food Science & Technology',
+                membershipStatus,
+                verifiedFlag,
+                bohFlag,
+                rightsJsonStr,
+                userRow.id
+              );
+              userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(userRow.id);
+            }
+
+            if (appRow && userRow) {
+              db.prepare('UPDATE app_accounts SET linked_afostech_user_id = ?, rights_json = ? WHERE id = ?').run(
+                userRow.id, rightsJsonStr, appRow.id
+              );
+            }
+          }
+
+          const updatedManaged = buildManagedUsers(db).find(entry =>
+            (userRow && entry.userId === userRow.id) ||
+            (appRow && entry.appAccountId === appRow.id) ||
+            (targetEmail && entry.email && entry.email.toLowerCase() === targetEmail)
+          ) || null;
+
+          return sendJson(res, 200, {
+            ok: true,
+            user: updatedManaged
           });
         }
 

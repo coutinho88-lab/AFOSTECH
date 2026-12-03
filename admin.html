@@ -72,6 +72,10 @@
         <button type="button" class="sb-nav-btn active" data-sec="overview" onclick="switchAdminSection('overview')">
           <span>📊</span> <span>Overview &amp; Analytics</span>
         </button>
+        <button type="button" class="sb-nav-btn" data-sec="users" onclick="switchAdminSection('users')">
+          <span>👥</span> <span>Users &amp; Rights</span>
+          <span class="sb-badge" id="badgeTotalUsers" style="display: none; background: #0284c7; color: #ffffff;">0</span>
+        </button>
         <button type="button" class="sb-nav-btn" data-sec="verifications" onclick="switchAdminSection('verifications')">
           <span>🛡️</span> <span>Enrollments &amp; Members</span>
           <span class="sb-badge" id="badgePendingVerifications" style="display: none;">0</span>
