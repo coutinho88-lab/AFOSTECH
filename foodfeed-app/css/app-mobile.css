@@ -2099,6 +2099,43 @@ button, input, select, textarea {
   border-color: #fde68a;
 }
 
+.password-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.password-wrapper .form-control {
+  padding-right: 42px;
+}
+
+.btn-password-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  z-index: 2;
+}
+
+.btn-password-toggle:hover {
+  color: var(--primary);
+  background: rgba(5, 150, 105, 0.08);
+}
+
+.btn-password-toggle svg {
+  display: block;
+}
+
 .toast {
   background: var(--navy);
   color: #ffffff;

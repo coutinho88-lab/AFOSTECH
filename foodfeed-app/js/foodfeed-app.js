@@ -2523,9 +2523,27 @@ function renderProfileView() {
               <label class="form-label" for="regAbout">About You (Optional — you can also add this later in Profile)</label>
               <textarea id="regAbout" class="form-control" rows="2" placeholder="Your food science focus, laboratory work, or culinary interests..."></textarea>
             </div>
-            <div class="form-group">
-              <label class="form-label" for="regPassword">Password *</label>
-              <input type="password" id="regPassword" class="form-control" required minlength="4" placeholder="Create password">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="regPassword">Password *</label>
+                <div class="password-wrapper">
+                  <input type="password" id="regPassword" class="form-control" required minlength="4" placeholder="Create password">
+                  <button type="button" class="btn-password-toggle" onclick="toggleAppPasswordVisibility('regPassword', this)" aria-label="Show password" title="Show password">
+                    <svg class="eye-icon eye-show" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    <svg class="eye-icon eye-hide" style="display:none;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="regConfirmPassword">Confirm Password *</label>
+                <div class="password-wrapper">
+                  <input type="password" id="regConfirmPassword" class="form-control" required minlength="4" placeholder="Confirm password">
+                  <button type="button" class="btn-password-toggle" onclick="toggleAppPasswordVisibility('regConfirmPassword', this)" aria-label="Show password" title="Show password">
+                    <svg class="eye-icon eye-show" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    <svg class="eye-icon eye-hide" style="display:none;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                  </button>
+                </div>
+              </div>
             </div>
             <button type="submit" class="btn-primary" style="width:100%;">Create Account &amp; Save Profile →</button>
           </form>
@@ -2540,7 +2558,13 @@ function renderProfileView() {
             </div>
             <div class="form-group">
               <label class="form-label" for="loginPassword">Password *</label>
-              <input type="password" id="loginPassword" class="form-control" required placeholder="Enter password">
+              <div class="password-wrapper">
+                <input type="password" id="loginPassword" class="form-control" required placeholder="Enter password">
+                <button type="button" class="btn-password-toggle" onclick="toggleAppPasswordVisibility('loginPassword', this)" aria-label="Show password" title="Show password">
+                  <svg class="eye-icon eye-show" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  <svg class="eye-icon eye-hide" style="display:none;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                </button>
+              </div>
             </div>
             <button type="submit" class="btn-primary" style="width:100%;">Sign In to App →</button>
           </form>
@@ -2681,15 +2705,41 @@ function renderProfileView() {
   `;
 }
 
+function toggleAppPasswordVisibility(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const isPassword = input.type === 'password';
+  input.type = isPassword ? 'text' : 'password';
+  if (btn) {
+    btn.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
+    btn.setAttribute('title', isPassword ? 'Hide password' : 'Show password');
+    const eyeShow = btn.querySelector('.eye-show');
+    const eyeHide = btn.querySelector('.eye-hide');
+    if (eyeShow && eyeHide) {
+      eyeShow.style.display = isPassword ? 'none' : 'block';
+      eyeHide.style.display = isPassword ? 'block' : 'none';
+    }
+  }
+}
+
 async function handleAppRegister(e) {
   e.preventDefault();
+  const password = document.getElementById('regPassword').value.trim();
+  const confirmEl = document.getElementById('regConfirmPassword');
+  const confirmPassword = confirmEl ? confirmEl.value.trim() : password;
+  if (confirmEl && password !== confirmPassword) {
+    showToast('⚠️ Passwords do not match. Please enter the same password in both fields.');
+    if (confirmEl.focus) confirmEl.focus();
+    return;
+  }
+
   const payload = {
     name: document.getElementById('regName').value.trim(),
     profession: document.getElementById('regProfession').value.trim(),
     email: document.getElementById('regEmail').value.trim().toLowerCase(),
     phone: document.getElementById('regPhone').value.trim(),
     about: document.getElementById('regAbout').value.trim(),
-    password: document.getElementById('regPassword').value.trim(),
+    password,
     avatarDataUrl: AppState.pendingAuthAvatarDataUrl || ''
   };
 

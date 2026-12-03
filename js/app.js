@@ -2760,9 +2760,16 @@ async function handleUnifiedRegister(e) {
   const degree = document.getElementById('authRegDegree').value.trim();
   const yearOfStudy = document.getElementById('authRegYear').value;
   const password = document.getElementById('authRegPassword').value.trim();
+  const confirmEl = document.getElementById('authRegConfirmPassword');
+  const confirmPassword = confirmEl ? confirmEl.value.trim() : password;
 
   if (!name || !email || !admissionNo || !password) {
     showToast('Full name, institutional email, admission number, and password are required.');
+    return;
+  }
+  if (confirmEl && password !== confirmPassword) {
+    showToast('⚠️ Passwords do not match. Please enter the same password in both fields.');
+    confirmEl.focus();
     return;
   }
 
@@ -3157,9 +3164,28 @@ function openStudentInnovatorDashboard() {
           <div class="form-group"><label class="form-label">Ask Title</label><input type="text" id="editAskTitle" class="form-control" value="${user.investorAsk ? user.investorAsk.title : ''}"></div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label class="form-label">Amount Needed</label><input type="text" id="editAskAmount" class="form-control" value="${user.investorAsk ? user.investorAsk.amountNeeded : ''}"></div>
-          <div class="form-group"><label class="form-label">New Password (Optional)</label><input type="password" id="editInnPassword" class="form-control" placeholder="Leave blank to keep current"></div>
+          <div class="form-group">
+            <label class="form-label" for="editInnPassword">New Password (Optional)</label>
+            <div class="password-wrapper">
+              <input type="password" id="editInnPassword" class="form-control" placeholder="Leave blank to keep current">
+              <button type="button" class="btn-password-toggle" data-target="editInnPassword" aria-label="Show password" title="Show password">
+                <svg class="eye-icon eye-show" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                <svg class="eye-icon eye-hide" style="display: none;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+              </button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="editInnConfirmPassword">Confirm New Password</label>
+            <div class="password-wrapper">
+              <input type="password" id="editInnConfirmPassword" class="form-control" placeholder="Confirm new password">
+              <button type="button" class="btn-password-toggle" data-target="editInnConfirmPassword" aria-label="Show password" title="Show password">
+                <svg class="eye-icon eye-show" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                <svg class="eye-icon eye-hide" style="display: none;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+              </button>
+            </div>
+          </div>
         </div>
+        <div class="form-group"><label class="form-label">Amount Needed</label><input type="text" id="editAskAmount" class="form-control" value="${user.investorAsk ? user.investorAsk.amountNeeded : ''}"></div>
         <div class="form-group">
           <label class="form-label">Ask Description</label>
           <textarea id="editAskDesc" class="form-control" rows="2">${user.investorAsk ? user.investorAsk.description : ''}</textarea>
@@ -3177,6 +3203,13 @@ function openStudentInnovatorDashboard() {
     const bio = document.getElementById('editInnBio').value.trim();
     const degree = document.getElementById('editInnDegree').value.trim();
     const password = document.getElementById('editInnPassword').value.trim();
+    const confirmPasswordEl = document.getElementById('editInnConfirmPassword');
+    const confirmPassword = confirmPasswordEl ? confirmPasswordEl.value.trim() : password;
+    if (password && confirmPasswordEl && password !== confirmPassword) {
+      showToast('⚠️ New passwords do not match. Please verify both fields.');
+      confirmPasswordEl.focus();
+      return;
+    }
     const askTitle = document.getElementById('editAskTitle').value.trim();
     const askAmount = document.getElementById('editAskAmount').value.trim();
     const askDesc = document.getElementById('editAskDesc').value.trim();
