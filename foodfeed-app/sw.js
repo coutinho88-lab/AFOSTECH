@@ -1,4 +1,4 @@
-const CACHE_NAME = 'afostech-foodfeed-v5';
+const CACHE_NAME = 'afostech-foodfeed-v6';
 
 const CORE_ASSETS = [
   './',

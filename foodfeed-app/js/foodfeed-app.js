@@ -152,6 +152,40 @@ function getMainPortalUrl() {
   return '../AFOSTECH/index.html';
 }
 
+function buildJoinAfostechUrl() {
+  const baseUrl = getMainPortalUrl();
+  const params = new URLSearchParams();
+  params.set('action', 'register');
+  params.set('fromApp', '1');
+  if (AppState.appUser) {
+    const u = AppState.appUser;
+    if (u.name) params.set('name', u.name);
+    if (u.email) params.set('email', u.email);
+    if (u.profession) params.set('profession', u.profession);
+    if (u.phone) params.set('phone', u.phone);
+    if (u.about) params.set('about', u.about);
+    if (u.id) params.set('appAccountId', u.id);
+    if (AppState.authToken) params.set('appToken', AppState.authToken);
+    try {
+      localStorage.setItem('afostech_pending_join_profile', JSON.stringify({
+        name: u.name || '',
+        email: u.email || '',
+        profession: u.profession || '',
+        phone: u.phone || '',
+        about: u.about || '',
+        appAccountId: u.id || ''
+      }));
+    } catch (e) {}
+  }
+  const sep = baseUrl.includes('?') ? '&' : '?';
+  return `${baseUrl}${sep}${params.toString()}`;
+}
+
+function navigateToJoinAfostech(event) {
+  if (event && event.preventDefault) event.preventDefault();
+  window.location.href = buildJoinAfostechUrl();
+}
+
 async function apiRequest(url, options = {}) {
   const base = AppState.apiBase || '';
   const targetUrl = /^https?:\/\//i.test(url) ? url : (base + url);
@@ -2291,7 +2325,7 @@ function renderPortalSubView() {
   // Normal / Public App Users: show About AFOSTECH, Current Achievements, and Join Prompt ONLY
   if (!isAfostechMember()) {
     const ach = AppState.achievements || { universitiesCount: 7, scientistsCount: 23, prototypesCount: 8, patentsCount: 8 };
-    const joinUrl = `${getMainPortalUrl()}?action=register`;
+    const joinUrl = buildJoinAfostechUrl();
     el.innerHTML = `
       <div class="section-hero-banner">
         <div>
@@ -2328,9 +2362,10 @@ function renderPortalSubView() {
         </h3>
         <p style="font-size:0.82rem;color:var(--slate-dark);line-height:1.5;margin-bottom:12px;">
           Full access to <strong>Innovations Submission</strong>, <strong>Research Theses Repository</strong>, and <strong>University Consortium Portals</strong> is reserved exclusively for <strong>food scientists in training or practice</strong> to uphold scientific credibility. All applicants undergo <strong>institutional authentication via University Admission No.</strong>
+          ${AppState.appUser ? `<br><span style="color:var(--primary-dark);font-weight:700;">✓ Signed in as ${escapeHtml(AppState.appUser.name)} — your app account details will carry over so you only enter your institutional verification details.</span>` : ''}
         </p>
         <div class="card-dual-btns">
-          <a href="${escapeHtml(joinUrl)}" class="btn-try-product" style="text-decoration:none;">🎓 Join AFOSTECH Portal →</a>
+          <a href="${escapeHtml(joinUrl)}" onclick="navigateToJoinAfostech(event)" class="btn-try-product" style="text-decoration:none;">🎓 Join AFOSTECH Portal →</a>
           <button type="button" class="btn-outline" onclick="setProfileAuthMode('signin'); openProfileSection();">Already Verified? Sign In</button>
         </div>
       </div>
@@ -2609,7 +2644,8 @@ function renderProfileView() {
           ` : ''}
         ` : `
           <div style="font-weight:800;color:var(--navy);margin-bottom:2px;">🔗 AFOSTECH Link Status: Community Account</div>
-          <div style="font-size:0.76rem;color:var(--slate);">To link your verified AFOSTECH student innovator account, sign up or sign in using the exact email address associated with your AFOSTECH registration.</div>
+          <div style="font-size:0.76rem;color:var(--slate);margin-bottom:8px;">Already a food science student or practitioner? Join AFOSTECH using your existing app profile (you&rsquo;ll only need to add your university &amp; admission no.).</div>
+          <a href="${escapeHtml(buildJoinAfostechUrl())}" onclick="navigateToJoinAfostech(event)" class="btn-try-product" style="display:inline-flex;text-decoration:none;">🎓 Join AFOSTECH (Carry Over Profile) →</a>
         `}
       </div>
 

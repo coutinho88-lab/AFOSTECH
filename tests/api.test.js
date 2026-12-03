@@ -493,4 +493,46 @@ test('Phone App supports public account creation, profile editing, feed media+ca
   assert.equal(cartRes.json.summary.itemCount, 2);
   assert.ok(cartRes.json.summary.studentPayoutUSD > 0);
   assert.ok(cartRes.json.summary.afostechRevenueUSD > 0);
+
+  // 7. App User redirects to Join AFOSTECH Portal carrying over profile details (institutional-only fields)
+  const joinFromAppRes = await api('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      admissionNo: 'UON/FSC/9088/25',
+      universityId: 'uon',
+      degree: 'B.Sc. Food Science & Technology',
+      yearOfStudy: 'Final Year',
+      appToken: guestToken
+    })
+  });
+  assert.equal(joinFromAppRes.status, 201);
+  assert.ok(joinFromAppRes.json.studentId);
+
+  // Confirm institutional verification still blocks privileges until university registrar approves
+  const pendingCheck = await api('/api/app/bootstrap', { token: guestToken });
+  assert.equal(pendingCheck.json.canAccessMemberSections, false);
+
+  // Staff approves Maya Patel's institutional verification -> unlocks AFOSTECH web + app membership with her existing App password!
+  const staffLoginRes = await api('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'admin@afostech-students.org', password: 'admin123' })
+  });
+  assert.equal(staffLoginRes.status, 200);
+  const staffToken = staffLoginRes.json.token;
+
+  const staffDashForGuest = await api('/api/staff/dashboard', { token: staffToken });
+  const guestDisp = staffDashForGuest.json.verificationDispatches.find(d => d.studentEmail === 'maya.patel@kitchenlab.org');
+  assert.ok(guestDisp);
+  const confirmGuest = await api(`/api/staff/verifications/${guestDisp.id}/confirm`, { method: 'POST', token: staffToken });
+  assert.equal(confirmGuest.status, 200);
+
+  const webLoginAfterJoin = await api('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'maya.patel@kitchenlab.org', password: 'chefpass123' })
+  });
+  assert.equal(webLoginAfterJoin.status, 200);
+  assert.equal(webLoginAfterJoin.json.user.role, 'innovator');
+
+  const unlockedApp = await api('/api/app/bootstrap', { token: guestToken });
+  assert.equal(unlockedApp.json.canAccessMemberSections, true);
 });

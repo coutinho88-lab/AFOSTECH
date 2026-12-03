@@ -53,6 +53,7 @@ const AppState = {
   authToken: null,
   isBackendOnline: false,
   apiBase: '',
+  appJoinHandoff: null,
 
   // UI temporary storage
   customSubmissions: [],
@@ -165,13 +166,73 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadStoredData();
   renderApp();
 
-  // Deep-link handling from Food Feed App (?action=register or ?action=signin)
+  // Deep-link handling from Food Feed App (?action=register&fromApp=1&... or ?action=signin)
   const urlParams = new URLSearchParams(window.location.search);
   const action = urlParams.get('action');
+  await captureAppJoinHandoff(urlParams);
   if ((action === 'register' || action === 'signin') && !AppState.currentUser) {
     setTimeout(() => openAuthModal(action), 120);
   }
 });
+
+async function captureAppJoinHandoff(urlParams) {
+  const fromApp = urlParams.get('fromApp') === '1' || urlParams.get('action') === 'register';
+  const nameParam = (urlParams.get('name') || '').trim();
+  const emailParam = (urlParams.get('email') || '').trim().toLowerCase();
+  const professionParam = (urlParams.get('profession') || '').trim();
+  const phoneParam = (urlParams.get('phone') || '').trim();
+  const aboutParam = (urlParams.get('about') || '').trim();
+  const appAccountIdParam = (urlParams.get('appAccountId') || '').trim();
+  let appTokenParam = (urlParams.get('appToken') || '').trim();
+
+  if (!appTokenParam) {
+    try { appTokenParam = localStorage.getItem('afostech_app_token') || ''; } catch (e) {}
+  }
+
+  let storedHandoff = null;
+  try {
+    const raw = localStorage.getItem('afostech_pending_join_profile');
+    if (raw) storedHandoff = JSON.parse(raw);
+  } catch (e) {}
+
+  let fetchedAppUser = null;
+  if (fromApp && !nameParam && appTokenParam && AppState.isBackendOnline) {
+    try {
+      const me = await apiRequest('/api/app/auth/me', {
+        headers: { Authorization: 'Bearer ' + appTokenParam }
+      });
+      if (me && me.appUser) fetchedAppUser = me.appUser;
+    } catch (e) {}
+  }
+
+  const name = nameParam || fetchedAppUser?.name || (fromApp && storedHandoff?.name) || '';
+  const email = emailParam || fetchedAppUser?.email || (fromApp && storedHandoff?.email) || '';
+  const profession = professionParam || fetchedAppUser?.profession || (fromApp && storedHandoff?.profession) || '';
+  const phone = phoneParam || fetchedAppUser?.phone || (fromApp && storedHandoff?.phone) || '';
+  const about = aboutParam || fetchedAppUser?.about || (fromApp && storedHandoff?.about) || '';
+  const appAccountId = appAccountIdParam || fetchedAppUser?.id || (fromApp && storedHandoff?.appAccountId) || '';
+
+  if (fromApp && name && email) {
+    AppState.appJoinHandoff = {
+      name,
+      email,
+      profession,
+      phone,
+      about,
+      appAccountId,
+      appToken: appTokenParam,
+      editingBasicFields: false
+    };
+  }
+
+  // Strip sensitive appToken from the address bar cleanly if present
+  if (urlParams.has('appToken') && window.history && window.history.replaceState) {
+    urlParams.delete('appToken');
+    const qs = urlParams.toString();
+    const cleanUrl = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
+    try { window.history.replaceState({}, document.title, cleanUrl); } catch (e) {}
+  }
+}
 
 // Load persistent data from SQLite backend (graceful fallback to static data on file://)
 async function loadStoredData() {
@@ -2652,10 +2713,63 @@ function openAuthModal(initialTab = 'signin') {
   }
 
   switchAuthTab(initialTab);
+  applyAppJoinHandoffToRegisterForm();
   if (modal) {
     modal.classList.add('active');
     document.body.style.overflow = 'hidden';
   }
+}
+
+function applyAppJoinHandoffToRegisterForm() {
+  const banner = document.getElementById('authRegAppTransferBanner');
+  const basicBox = document.getElementById('authRegBasicAccountFields');
+  const pwdBox = document.getElementById('authRegPasswordFields');
+  const nameInput = document.getElementById('authRegName');
+  const emailInput = document.getElementById('authRegEmail');
+  const passInput = document.getElementById('authRegPassword');
+  const confirmInput = document.getElementById('authRegConfirmPassword');
+  const titleEl = document.getElementById('authRegHandoffSummaryName');
+  const metaEl = document.getElementById('authRegHandoffSummaryMeta');
+
+  const h = AppState.appJoinHandoff;
+  if (!h || !h.name || !h.email) {
+    if (banner) banner.style.display = 'none';
+    if (basicBox) basicBox.style.display = 'block';
+    if (pwdBox) pwdBox.style.display = '';
+    if (nameInput) nameInput.required = true;
+    if (emailInput) emailInput.required = true;
+    if (passInput) passInput.required = true;
+    if (confirmInput) confirmInput.required = true;
+    return;
+  }
+
+  if (nameInput && !nameInput.value) nameInput.value = h.name;
+  if (emailInput && !emailInput.value) emailInput.value = h.email;
+
+  const showBasic = Boolean(h.editingBasicFields);
+  const hasAppCredential = Boolean(h.appToken || h.appAccountId);
+
+  if (banner) banner.style.display = 'block';
+  if (titleEl) titleEl.textContent = `${h.name}${h.profession ? ' • ' + h.profession : ''}`;
+  if (metaEl) metaEl.textContent = `${h.email}${h.phone ? ' • ' + h.phone : ''}`;
+
+  if (basicBox) basicBox.style.display = showBasic ? 'block' : 'none';
+  if (nameInput) nameInput.required = showBasic;
+  if (emailInput) emailInput.required = showBasic;
+
+  if (pwdBox) pwdBox.style.display = (hasAppCredential && !showBasic) ? 'none' : '';
+  if (passInput) passInput.required = !(hasAppCredential && !showBasic);
+  if (confirmInput) confirmInput.required = !(hasAppCredential && !showBasic);
+  if (hasAppCredential && !showBasic) {
+    if (passInput) passInput.value = '';
+    if (confirmInput) confirmInput.value = '';
+  }
+}
+
+function toggleRegisterBasicFieldsEdit() {
+  if (!AppState.appJoinHandoff) return;
+  AppState.appJoinHandoff.editingBasicFields = !AppState.appJoinHandoff.editingBasicFields;
+  applyAppJoinHandoffToRegisterForm();
 }
 
 function switchAuthTab(tab) {
@@ -2753,21 +2867,25 @@ async function handleUnifiedSignIn(e) {
 
 async function handleUnifiedRegister(e) {
   if (e && e.preventDefault) e.preventDefault();
-  const name = document.getElementById('authRegName').value.trim();
-  const email = document.getElementById('authRegEmail').value.trim();
+  const handoff = AppState.appJoinHandoff;
+  const nameEl = document.getElementById('authRegName');
+  const emailEl = document.getElementById('authRegEmail');
+  const name = (nameEl?.value || handoff?.name || '').trim();
+  const email = (emailEl?.value || handoff?.email || '').trim();
   const admissionNo = document.getElementById('authRegAdm').value.trim();
   const universityId = document.getElementById('authRegUniversity').value;
   const degree = document.getElementById('authRegDegree').value.trim();
   const yearOfStudy = document.getElementById('authRegYear').value;
-  const password = document.getElementById('authRegPassword').value.trim();
+  const password = (document.getElementById('authRegPassword')?.value || '').trim();
   const confirmEl = document.getElementById('authRegConfirmPassword');
   const confirmPassword = confirmEl ? confirmEl.value.trim() : password;
+  const hasHandoffAuth = Boolean(handoff && (handoff.appToken || handoff.appAccountId));
 
-  if (!name || !email || !admissionNo || !password) {
+  if (!name || !email || !admissionNo || (!password && !hasHandoffAuth)) {
     showToast('Full name, institutional email, admission number, and password are required.');
     return;
   }
-  if (confirmEl && password !== confirmPassword) {
+  if ((password || !hasHandoffAuth) && confirmEl && password !== confirmPassword) {
     showToast('⚠️ Passwords do not match. Please enter the same password in both fields.');
     confirmEl.focus();
     return;
@@ -2775,10 +2893,27 @@ async function handleUnifiedRegister(e) {
 
   if (AppState.isBackendOnline) {
     try {
+      const payload = {
+        name,
+        email,
+        admissionNo,
+        universityId,
+        degree,
+        yearOfStudy,
+        ...(password ? { password } : {}),
+        ...(handoff ? {
+          appAccountId: handoff.appAccountId || '',
+          appToken: handoff.appToken || '',
+          about: handoff.about || '',
+          profession: handoff.profession || ''
+        } : {})
+      };
       const res = await apiRequest('/api/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ name, email, admissionNo, universityId, degree, yearOfStudy, password })
+        body: JSON.stringify(payload)
       });
+      AppState.appJoinHandoff = null;
+      try { localStorage.removeItem('afostech_pending_join_profile'); } catch (err) {}
       closeModal();
       e.target.reset();
       showToast('🏛️ ' + res.message);
@@ -2789,6 +2924,8 @@ async function handleUnifiedRegister(e) {
     }
   }
 
+  AppState.appJoinHandoff = null;
+  try { localStorage.removeItem('afostech_pending_join_profile'); } catch (err) {}
   closeModal();
   showToast('🏛️ Registration submitted successfully! Your account application has been received.');
 }

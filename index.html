@@ -1144,15 +1144,33 @@
 
         <!-- TAB 2: SIGN UP / REGISTER AS STUDENT INNOVATOR -->
         <div id="authSignUpPane" class="auth-pane">
-          <form id="unifiedRegisterForm">
-            <div class="form-group">
-              <label class="form-label" for="authRegName">Full Student Name *</label>
-              <input type="text" id="authRegName" class="form-control" placeholder="e.g. Dennis Kiprono" required>
+          <div id="authRegAppTransferBanner" style="display: none; background: #ecfdf5; border: 1.5px solid #a7f3d0; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
+              <div>
+                <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #047857; letter-spacing: 0.5px;">
+                  📱 Food Feed App Profile Linked
+                </div>
+                <div style="font-weight: 900; font-size: 0.96rem; color: #0f172a; margin-top: 2px;" id="authRegHandoffSummaryName"></div>
+                <div style="font-size: 0.8rem; color: #334155;" id="authRegHandoffSummaryMeta"></div>
+              </div>
+              <button type="button" class="btn-outline" style="padding: 4px 10px; font-size: 0.74rem;" onclick="toggleRegisterBasicFieldsEdit()">Edit App Details</button>
             </div>
+            <p style="font-size: 0.76rem; color: #065f46; margin: 8px 0 0; line-height: 1.4;">
+              Your name, email, bio, and app password are carried over automatically. Only enter your <strong>institutional verification details</strong> below.
+            </p>
+          </div>
 
-            <div class="form-group">
-              <label class="form-label" for="authRegEmail">Student Institutional Email *</label>
-              <input type="email" id="authRegEmail" class="form-control" placeholder="e.g. d.kiprono@students.egerton.ac.ke" required>
+          <form id="unifiedRegisterForm">
+            <div id="authRegBasicAccountFields">
+              <div class="form-group">
+                <label class="form-label" for="authRegName">Full Student Name *</label>
+                <input type="text" id="authRegName" class="form-control" placeholder="e.g. Dennis Kiprono" required>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="authRegEmail">Student Institutional Email *</label>
+                <input type="email" id="authRegEmail" class="form-control" placeholder="e.g. d.kiprono@students.egerton.ac.ke" required>
+              </div>
             </div>
 
             <div class="form-row">
@@ -1183,7 +1201,7 @@
               </div>
             </div>
 
-            <div class="form-row">
+            <div id="authRegPasswordFields" class="form-row">
               <div class="form-group">
                 <label class="form-label" for="authRegPassword">Create Account Password *</label>
                 <div class="password-wrapper">

@@ -854,15 +854,28 @@ function createAppServer(options = {}) {
 
       if (pathname === '/api/auth/register' && method === 'POST') {
         const body = await readJsonBody(req);
-        const name = (body.name || '').trim();
-        const email = (body.email || '').trim().toLowerCase();
+        let handoffAppRow = null;
+        if (currentAppUser) {
+          handoffAppRow = db.prepare('SELECT * FROM app_accounts WHERE id = ?').get(currentAppUser.id);
+        } else if (body.appToken && typeof body.appToken === 'string') {
+          const decoded = verifyToken(body.appToken.trim(), secret);
+          if (decoded && decoded.sub && decoded.type === 'app') {
+            handoffAppRow = db.prepare('SELECT * FROM app_accounts WHERE id = ?').get(decoded.sub);
+          }
+        }
+
+        const name = (body.name || (handoffAppRow && handoffAppRow.name) || '').trim();
+        const email = (body.email || (handoffAppRow && handoffAppRow.email) || '').trim().toLowerCase();
         const admNo = (body.admissionNo || '').trim();
         const universityId = (body.universityId || '').trim();
         const degree = (body.degree || 'B.Sc. Food Science & Technology').trim();
         const yearOfStudy = (body.yearOfStudy || '3rd Year').trim();
-        const password = (body.password || '').trim();
+        const rawPassword = (body.password || '').trim();
+        const passwordHash = rawPassword
+          ? hashPassword(rawPassword)
+          : (handoffAppRow ? handoffAppRow.password_hash : '');
 
-        if (!name || !email || !admNo || !password) {
+        if (!name || !email || !admNo || !passwordHash) {
           return sendJson(res, 400, { error: 'Full name, institutional email, admission number, and password are required.' });
         }
         if (email.endsWith('@afostech-students.org')) {
@@ -881,6 +894,7 @@ function createAppServer(options = {}) {
         const univShort = univ ? univ.short_name : 'Affiliate University';
         const registrarEmail = univ ? (univ.verification_email || `registrar.academic@${univ.id}.ac.ke`) : `registrar.academic@${universityId}.ac.ke`;
         const nowStr = new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+        const customBio = (body.about || (handoffAppRow && handoffAppRow.about) || '').trim();
 
         const studentId = `inn-${Date.now()}`;
         db.prepare(`
@@ -892,12 +906,16 @@ function createAppServer(options = {}) {
             public_safety_certified, inquiries_count, registered_at
           ) VALUES (?, ?, ?, ?, 'innovator', 'Food Science & Technology', ?, ?, ?, ?, ?, ?, 'Pending Institutional Confirmation', 0, 0, 0, 'New Member — Eligible for Upcoming Pitch Cup', 'New Product Formulation Pending', ?, ?, '210 KB', 0, 0, ?)
         `).run(
-          studentId, name, email, hashPassword(password), admNo,
+          studentId, name, email, passwordHash, admNo,
           universityId, univName, univShort, degree, yearOfStudy,
-          `${degree} student researcher at ${univShort}. Research focus: postharvest preservation and nutrient fortification.`,
+          customBio || `${degree} student researcher at ${univShort}. Research focus: postharvest preservation and nutrient fortification.`,
           `${name.replace(/\s+/g, '_')}_Academic_CV.pdf`,
           nowStr
         );
+
+        if (handoffAppRow) {
+          db.prepare('UPDATE app_accounts SET linked_afostech_user_id = ? WHERE id = ?').run(studentId, handoffAppRow.id);
+        }
 
         const refCode = `AFOST-VER-REG-${Math.floor(1000 + Math.random() * 9000)}`;
         db.prepare(`
