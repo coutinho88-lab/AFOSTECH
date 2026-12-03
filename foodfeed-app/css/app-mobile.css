@@ -205,7 +205,11 @@ button, input, select, textarea {
 }
 
 .profile-frame-ring.afostech-linked {
-  background: linear-gradient(135deg, #059669 0%, #f59e0b 55%, #0284c7 100%);
+  background: linear-gradient(135deg, #059669 0%, #10b981 55%, #0284c7 100%);
+}
+
+.profile-frame-ring.verified-gold {
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 55%, #d97706 100%);
 }
 
 .profile-frame-btn:hover .profile-frame-ring {
@@ -231,17 +235,45 @@ button, input, select, textarea {
   position: absolute;
   bottom: -1px;
   right: -2px;
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   border-radius: 50%;
   background: #059669;
   color: #ffffff;
-  font-size: 0.62rem;
+  font-size: 0.64rem;
   font-weight: 900;
   border: 2px solid #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.profile-frame-badge.verified-gold {
+  background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+  color: #ffffff;
+  box-shadow: 0 1px 5px rgba(217, 119, 6, 0.45);
+}
+
+.innovator-tick-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #059669;
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 900;
+  line-height: 1;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.innovator-tick-badge.gold {
+  background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(217, 119, 6, 0.45);
 }
 
 /* ==========================================================================

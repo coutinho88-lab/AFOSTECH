@@ -270,7 +270,36 @@ function mapAppAccountRow(row, db) {
   };
 }
 
-function mapFeedPostRow(p, comments, likedSet, repostedSet, bookmarkedSet) {
+function resolveFeedAuthorInnovatorStatus(db, p) {
+  if (!db) return { authorIsInnovator: false, authorVerified: false };
+  let innRow = null;
+  if (p.linked_user_id) {
+    innRow = db.prepare("SELECT role, membership_status, verified FROM users WHERE id = ? AND role = 'innovator'").get(p.linked_user_id);
+  }
+  if (!innRow && p.author_admission_no) {
+    innRow = db.prepare("SELECT role, membership_status, verified FROM users WHERE LOWER(admission_no) = LOWER(?) AND role = 'innovator'").get(p.author_admission_no);
+  }
+  if (!innRow && p.app_account_id) {
+    const acc = db.prepare('SELECT email, linked_afostech_user_id FROM app_accounts WHERE id = ?').get(p.app_account_id);
+    if (acc) {
+      innRow = resolveLinkedAfostechUser(db, acc.email, acc.linked_afostech_user_id);
+    }
+  }
+  if (!innRow && p.author_name) {
+    innRow = db.prepare("SELECT role, membership_status, verified FROM users WHERE LOWER(name) = LOWER(?) AND role = 'innovator'").get(p.author_name);
+  }
+  const isActiveInnovator = Boolean(
+    innRow && innRow.role === 'innovator' &&
+    (innRow.membership_status || innRow.membershipStatus) !== 'Pending Institutional Confirmation'
+  );
+  return {
+    authorIsInnovator: isActiveInnovator,
+    authorVerified: Boolean(isActiveInnovator && innRow.verified)
+  };
+}
+
+function mapFeedPostRow(p, comments, likedSet, repostedSet, bookmarkedSet, db = null) {
+  const badge = resolveFeedAuthorInnovatorStatus(db, p);
   return {
     id: p.id,
     appAccountId: p.app_account_id || null,
@@ -284,6 +313,8 @@ function mapFeedPostRow(p, comments, likedSet, repostedSet, bookmarkedSet) {
     universityName: p.university_name || 'AFOSTECH Community',
     authorDegree: p.author_degree || '',
     authorAdmissionNo: p.author_admission_no || '',
+    authorIsInnovator: badge.authorIsInnovator,
+    authorVerified: badge.authorVerified,
     topicTag: p.topic_tag || '#FoodChemistry',
     topicLabel: p.topic_label || 'Food Science',
     title: p.title || '',
@@ -1359,7 +1390,7 @@ function createAppServer(options = {}) {
           if (!commentsByPost[fc.post_id]) commentsByPost[fc.post_id] = [];
           commentsByPost[fc.post_id].push(fc);
         }
-        const feedPosts = feedRows.map(p => mapFeedPostRow(p, commentsByPost[p.id] || [], likedSet, repostedSet, bookmarkedSet));
+        const feedPosts = feedRows.map(p => mapFeedPostRow(p, commentsByPost[p.id] || [], likedSet, repostedSet, bookmarkedSet, db));
         const marketplaceOrders = db.prepare('SELECT * FROM marketplace_orders ORDER BY rowid DESC').all().map(mapMarketplaceOrderRow);
 
         let messages = [];
@@ -1630,7 +1661,7 @@ function createAppServer(options = {}) {
         );
 
         const createdRow = db.prepare('SELECT * FROM feed_posts WHERE id = ?').get(postId);
-        return sendJson(res, 201, { post: mapFeedPostRow(createdRow, [], new Set([postId]), new Set(), new Set()) });
+        return sendJson(res, 201, { post: mapFeedPostRow(createdRow, [], new Set([postId]), new Set(), new Set(), db) });
       }
 
       const feedPostItemMatch = pathname.match(/^\/api\/feed\/posts\/([^/]+)$/);

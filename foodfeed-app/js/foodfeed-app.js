@@ -588,6 +588,43 @@ function openProfileSection() {
   switchAppTab('profile');
 }
 
+function getUserInnovatorBadgeStatus(user) {
+  if (!user || !user.canSubmitAFOSTECH || !user.linkedAfostechUser) {
+    return { isInnovator: false, isVerified: false };
+  }
+  const linked = user.linkedAfostechUser;
+  const isInn = linked.role ? linked.role === 'innovator' : true;
+  if (!isInn || linked.membershipStatus === 'Pending Institutional Confirmation') {
+    return { isInnovator: false, isVerified: false };
+  }
+  return { isInnovator: true, isVerified: Boolean(linked.verified) };
+}
+
+function resolvePostAuthorInnovatorBadge(p) {
+  if (p && p.authorIsInnovator !== undefined) {
+    return { isInnovator: Boolean(p.authorIsInnovator), isVerified: Boolean(p.authorVerified) };
+  }
+  const innList = (AppState.innovators && AppState.innovators.length)
+    ? AppState.innovators
+    : (typeof AFOSTECH_DATA !== 'undefined' ? (AFOSTECH_DATA.innovators || []) : []);
+  const match = innList.find(i =>
+    (p.linkedUserId && i.id === p.linkedUserId) ||
+    (p.authorAdmissionNo && i.admissionNo && i.admissionNo.toLowerCase() === p.authorAdmissionNo.toLowerCase()) ||
+    (p.authorName && i.name && i.name.toLowerCase() === p.authorName.toLowerCase())
+  );
+  if (match) return { isInnovator: true, isVerified: Boolean(match.verified) };
+  if (p && (p.authorAdmissionNo || p.linkedUserId)) return { isInnovator: true, isVerified: false };
+  return { isInnovator: false, isVerified: false };
+}
+
+function renderInnovatorTickHTML(isInnovator, isVerified) {
+  if (!isInnovator) return '';
+  if (isVerified) {
+    return '<span class="innovator-tick-badge gold" title="Verified AFOSTECH Innovator">✓</span>';
+  }
+  return '<span class="innovator-tick-badge" title="AFOSTECH Innovator">✓</span>';
+}
+
 function updateHeaderProfileFrame() {
   const user = AppState.appUser;
   const ring = document.getElementById('headerProfileFrameRing');
@@ -606,7 +643,10 @@ function updateHeaderProfileFrame() {
     if (ring) ring.className = 'profile-frame-ring';
     if (img) img.style.display = 'none';
     if (fallback) { fallback.style.display = 'flex'; fallback.textContent = '👤'; }
-    if (badgeDot) badgeDot.style.display = 'none';
+    if (badgeDot) {
+      badgeDot.style.display = 'none';
+      badgeDot.className = 'profile-frame-badge';
+    }
     if (unreadBadge) unreadBadge.style.display = 'none';
     if (dImg) dImg.style.display = 'none';
     if (dFallback) { dFallback.style.display = 'flex'; dFallback.textContent = '👤'; }
@@ -616,10 +656,12 @@ function updateHeaderProfileFrame() {
     return;
   }
 
+  const badgeStatus = getUserInnovatorBadgeStatus(user);
   const initials = (user.name || 'FS').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
   const resolvedAvatar = resolveMediaUrl(user.avatarUrl);
   if (ring) {
-    ring.className = 'profile-frame-ring signed-in' + (user.isAFOSTECHLinked ? ' afostech-linked' : '');
+    ring.className = 'profile-frame-ring signed-in' +
+      (badgeStatus.isVerified ? ' verified-gold' : (badgeStatus.isInnovator ? ' afostech-linked' : ''));
   }
   if (resolvedAvatar) {
     if (img) { img.src = resolvedAvatar; img.style.display = 'block'; }
@@ -644,9 +686,21 @@ function updateHeaderProfileFrame() {
       unreadBadge.style.display = 'none';
     }
   }
-  if (badgeDot) badgeDot.style.display = user.isAFOSTECHLinked ? 'flex' : 'none';
-  if (dName) dName.textContent = user.name;
-  if (dProf) dProf.textContent = user.profession + (user.isAFOSTECHLinked ? ' • AFOSTECH Linked' : '');
+  if (badgeDot) {
+    if (badgeStatus.isInnovator) {
+      badgeDot.style.display = 'flex';
+      badgeDot.className = 'profile-frame-badge' + (badgeStatus.isVerified ? ' verified-gold' : '');
+      badgeDot.title = badgeStatus.isVerified ? 'Verified AFOSTECH Innovator' : 'AFOSTECH Innovator';
+    } else {
+      badgeDot.style.display = 'none';
+      badgeDot.className = 'profile-frame-badge';
+    }
+  }
+  if (dName) dName.innerHTML = `${escapeHtml(user.name)} ${renderInnovatorTickHTML(badgeStatus.isInnovator, badgeStatus.isVerified)}`;
+  if (dProf) {
+    const suffix = badgeStatus.isVerified ? ' • Verified Innovator' : (badgeStatus.isInnovator ? ' • AFOSTECH Innovator' : '');
+    dProf.textContent = user.profession + suffix;
+  }
 }
 
 function closeModal() {
@@ -784,7 +838,7 @@ function createFeedPostCardHTML(p) {
   }
 
   const formattedBody = escapeHtml(p.content || '')
-    .replace(/(#[A-Za-z0-9_]+)/g, '<span style="color:#0284c7;font-weight:800;cursor:pointer;" onclick="filterFeedByTopic(\'$1\')">$1</span>')
+    .replace(/(^|\s)(#[A-Za-z][A-Za-z0-9_]*)/g, '$1<span style="color:#0284c7;font-weight:800;cursor:pointer;" onclick="filterFeedByTopic(\'$2\')">$2</span>')
     .replace(/\n/g, '<br>');
 
   const commentsHTML = (p.comments || []).map(c => {
@@ -806,6 +860,7 @@ function createFeedPostCardHTML(p) {
 
   const loggedName = AppState.appUser ? AppState.appUser.name : '';
   const loggedProf = AppState.appUser ? AppState.appUser.profession : '';
+  const authorBadge = resolvePostAuthorInnovatorBadge(p);
   const isOwner = Boolean(AppState.appUser && (
     (p.appAccountId && p.appAccountId === AppState.appUser.id) ||
     (!p.appAccountId && p.authorName && p.authorName.toLowerCase() === AppState.appUser.name.toLowerCase())
@@ -819,7 +874,7 @@ function createFeedPostCardHTML(p) {
             <div class="feed-avatar-inner" style="${p.authorColor ? 'background:' + escapeHtml(p.authorColor) : ''}">${avatarInner}</div>
           </div>
           <div class="feed-author-details">
-            <div class="feed-author-name">${escapeHtml(authorName)}</div>
+            <div class="feed-author-name">${escapeHtml(authorName)} ${renderInnovatorTickHTML(authorBadge.isInnovator, authorBadge.isVerified)}</div>
             <div class="feed-author-profession">${escapeHtml(profession)}</div>
             <div class="feed-author-sub">${escapeHtml(p.universityName || 'AFOSTECH Community')} &bull; ${escapeHtml(p.timeAgo || 'Just now')}</div>
           </div>
@@ -1223,13 +1278,17 @@ async function handleCreateFeedPostSubmit(e) {
   }
 
   const u = AppState.appUser;
+  const offlineBadge = getUserInnovatorBadgeStatus(u);
   AppState.feedPosts.unshift({
     id: 'post-' + Date.now(),
     appAccountId: u.id,
+    linkedUserId: u.linkedAfostechUserId || null,
     authorName: u.name,
     authorProfession: u.profession,
     authorAvatar: u.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase(),
     authorAvatarUrl: u.avatarUrl || '',
+    authorIsInnovator: offlineBadge.isInnovator,
+    authorVerified: offlineBadge.isVerified,
     universityName: u.linkedAfostechUser ? (u.linkedAfostechUser.universityShortName || u.linkedAfostechUser.universityName) : 'AFOSTECH Community',
     topicTag,
     title,
@@ -2609,6 +2668,7 @@ function renderProfileView() {
     return;
   }
 
+  const badgeStatus = getUserInnovatorBadgeStatus(u);
   const initials = (u.name || 'FS').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
   const myPosts = AppState.feedPosts.filter(p => (p.appAccountId && p.appAccountId === u.id) || (p.authorName && p.authorName.toLowerCase() === u.name.toLowerCase()));
 
@@ -2622,7 +2682,7 @@ function renderProfileView() {
           </div>
         </div>
         <div style="min-width:0;flex:1;">
-          <h2 style="font-size:1.15rem;font-weight:900;">${escapeHtml(u.name)}</h2>
+          <h2 style="font-size:1.15rem;font-weight:900;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${escapeHtml(u.name)} ${renderInnovatorTickHTML(badgeStatus.isInnovator, badgeStatus.isVerified)}</h2>
           <div style="font-size:0.82rem;font-weight:800;color:var(--primary-dark);">${escapeHtml(u.profession)}</div>
           <div style="font-size:0.75rem;color:var(--muted);word-break:break-word;">${escapeHtml(u.email)} ${u.phone ? ' • ' + escapeHtml(u.phone) : ''}</div>
         </div>
@@ -3186,12 +3246,17 @@ function syncInstallUI() {
   if (AppState.isAppInstalled) {
     if (banner) banner.style.display = 'none';
     if (headerBtn) {
-      headerBtn.classList.add('installed');
-      headerBtn.innerHTML = '<span>✓</span> <span class="hide-xs">Installed</span>';
+      headerBtn.style.display = 'none';
     }
     if (statusEl) statusEl.textContent = '✅ Running in installed standalone app mode!';
     if (nativeBtn) nativeBtn.textContent = '✅ Already Installed on Device';
     return;
+  }
+
+  if (headerBtn) {
+    headerBtn.style.display = 'inline-flex';
+    headerBtn.classList.remove('installed');
+    headerBtn.innerHTML = '<span>⬇️</span> <span class="hide-xs">Download</span>';
   }
 
   if (banner) banner.style.display = dismissed ? 'none' : 'flex';

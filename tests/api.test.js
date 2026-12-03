@@ -535,4 +535,28 @@ test('Phone App supports public account creation, profile editing, feed media+ca
 
   const unlockedApp = await api('/api/app/bootstrap', { token: guestToken });
   assert.equal(unlockedApp.json.canAccessMemberSections, true);
+  assert.equal(unlockedApp.json.appUser.linkedAfostechUser.verified, false);
+
+  // Feed post author badges: Maya Patel (approved innovator, unverified -> green tick) vs Faith Wanjiru (verified innovator -> gold tick)
+  const faithPost = unlockedApp.json.feedPosts.find(p => p.authorName === 'Faith Wanjiru');
+  assert.equal(faithPost.authorIsInnovator, true);
+  assert.equal(faithPost.authorVerified, true);
+
+  const mayaPost = await api('/api/feed/posts', {
+    method: 'POST',
+    token: guestToken,
+    body: JSON.stringify({ title: 'Innovator Tick Check', content: 'Testing innovator tick visibility', topicTag: '#FoodChemistry' })
+  });
+  assert.equal(mayaPost.status, 201);
+  assert.equal(mayaPost.json.post.authorIsInnovator, true);
+  assert.equal(mayaPost.json.post.authorVerified, false);
+
+  // Staff verifies Maya Patel on Board of Honour -> verified flips to true (gold tick)
+  const verifyMaya = await api(`/api/staff/innovators/${unlockedApp.json.appUser.linkedAfostechUser.id}/verify`, {
+    method: 'POST',
+    token: staffToken
+  });
+  assert.equal(verifyMaya.status, 200);
+  const unlockedGold = await api('/api/app/bootstrap', { token: guestToken });
+  assert.equal(unlockedGold.json.appUser.linkedAfostechUser.verified, true);
 });
