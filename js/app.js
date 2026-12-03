@@ -2707,10 +2707,21 @@ function openAuthModal(initialTab = 'signin') {
   const modal = document.getElementById('authModal');
   const univSelect = document.getElementById('authRegUniversity');
   if (univSelect) {
-    univSelect.innerHTML = AppState.universities.map(u => `
-      <option value="${u.id}">${u.shortName} - ${u.name}</option>
-    `).join('');
+    univSelect.innerHTML = '<option value="" disabled selected>Select</option>' +
+      AppState.universities.map(u => `
+        <option value="${u.id}">${u.shortName} - ${u.name}</option>
+      `).join('');
+    univSelect.value = '';
   }
+
+  const yearSelect = document.getElementById('authRegYear');
+  if (yearSelect) yearSelect.value = '';
+  const degreeInput = document.getElementById('authRegDegree');
+  if (degreeInput) degreeInput.value = '';
+  ['authRegPassword', 'authRegConfirmPassword', 'authLoginPassword'].forEach(pid => {
+    const el = document.getElementById(pid);
+    if (el) el.value = '';
+  });
 
   switchAuthTab(initialTab);
   applyAppJoinHandoffToRegisterForm();
@@ -2881,8 +2892,8 @@ async function handleUnifiedRegister(e) {
   const confirmPassword = confirmEl ? confirmEl.value.trim() : password;
   const hasHandoffAuth = Boolean(handoff && (handoff.appToken || handoff.appAccountId));
 
-  if (!name || !email || !admissionNo || (!password && !hasHandoffAuth)) {
-    showToast('Full name, institutional email, admission number, and password are required.');
+  if (!name || !email || !admissionNo || !universityId || !degree || !yearOfStudy || (!password && !hasHandoffAuth)) {
+    showToast('Please enter all required details including University Chapter, Academic Program, and Year of Study.');
     return;
   }
   if ((password || !hasHandoffAuth) && confirmEl && password !== confirmPassword) {

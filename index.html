@@ -1093,13 +1093,13 @@
           <form id="unifiedLoginForm">
             <div class="form-group">
               <label class="form-label" for="authLoginEmail">Email Address *</label>
-              <input type="email" id="authLoginEmail" class="form-control" placeholder="e.g. f.wanjiru@students.jkuat.ac.ke or admin@afostech-students.org" value="f.wanjiru@students.jkuat.ac.ke" required>
+              <input type="email" id="authLoginEmail" class="form-control" placeholder="Enter your email address" required>
             </div>
 
             <div class="form-group">
               <label class="form-label" for="authLoginPassword">Password *</label>
               <div class="password-wrapper">
-                <input type="password" id="authLoginPassword" class="form-control" placeholder="Enter your account password" value="innovator2026" required>
+                <input type="password" id="authLoginPassword" class="form-control" placeholder="Enter your account password" required>
                 <button type="button" class="btn-password-toggle" data-target="authLoginPassword" aria-label="Show password" title="Show password">
                   <svg class="eye-icon eye-show" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -1180,21 +1180,24 @@
               </div>
               <div class="form-group">
                 <label class="form-label" for="authRegUniversity">University Chapter *</label>
-                <select id="authRegUniversity" class="form-control" required></select>
+                <select id="authRegUniversity" class="form-control" required>
+                  <option value="" disabled selected>Select</option>
+                </select>
               </div>
             </div>
 
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label" for="authRegDegree">Degree / Academic Program *</label>
-                <input type="text" id="authRegDegree" class="form-control" placeholder="e.g. B.Sc. Food Science & Technology" value="B.Sc. Food Science & Technology" required>
+                <input type="text" id="authRegDegree" class="form-control" placeholder="Write your academic program" required>
               </div>
               <div class="form-group">
                 <label class="form-label" for="authRegYear">Year of Study *</label>
                 <select id="authRegYear" class="form-control" required>
+                  <option value="" disabled selected>Select</option>
                   <option value="1st Year">1st Year</option>
                   <option value="2nd Year">2nd Year</option>
-                  <option value="3rd Year" selected>3rd Year</option>
+                  <option value="3rd Year">3rd Year</option>
                   <option value="Final Year">Final Year</option>
                   <option value="Postgraduate (M.Sc./Ph.D.)">Postgraduate (M.Sc./Ph.D.)</option>
                 </select>
@@ -1205,7 +1208,7 @@
               <div class="form-group">
                 <label class="form-label" for="authRegPassword">Create Account Password *</label>
                 <div class="password-wrapper">
-                  <input type="password" id="authRegPassword" class="form-control" placeholder="Create a secure account password" value="student2026" required>
+                  <input type="password" id="authRegPassword" class="form-control" placeholder="Create your own password" required>
                   <button type="button" class="btn-password-toggle" data-target="authRegPassword" aria-label="Show password" title="Show password">
                     <svg class="eye-icon eye-show" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -1221,7 +1224,7 @@
               <div class="form-group">
                 <label class="form-label" for="authRegConfirmPassword">Confirm Password *</label>
                 <div class="password-wrapper">
-                  <input type="password" id="authRegConfirmPassword" class="form-control" placeholder="Confirm your password" value="student2026" required>
+                  <input type="password" id="authRegConfirmPassword" class="form-control" placeholder="Confirm your password" required>
                   <button type="button" class="btn-password-toggle" data-target="authRegConfirmPassword" aria-label="Show password" title="Show password">
                     <svg class="eye-icon eye-show" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
