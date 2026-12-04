@@ -399,27 +399,67 @@ function renderAdminSection() {
       </div>
     `;
   } else if (sec === 'verifications') {
+    const dispatches = d.verificationDispatches || [];
+    const pendingDispatches = dispatches.filter(disp => !(disp.status || '').toLowerCase().includes('verified'));
     main.innerHTML = `
+      <div class="admin-panel" style="border-color:${pendingDispatches.length ? '#fcd34d' : 'var(--border)'};background:${pendingDispatches.length ? '#fffbeb' : '#ffffff'};">
+        <div class="panel-header">
+          <div>
+            <h3>Pending Student Join Requests (${pendingDispatches.length})</h3>
+            <span class="panel-sub">Students who applied via "Join AFOSTECH (Student Sign Up)" appear here for immediate approval</span>
+          </div>
+        </div>
+        ${pendingDispatches.length ? `
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            ${pendingDispatches.map(disp => `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;background:#ffffff;border:1px solid #fde68a;border-radius:12px;">
+                <div>
+                  <strong style="font-size:0.95rem;">${esc(disp.authorName || disp.applicantName)}</strong>
+                  <span class="status-pill warn" style="margin-left:8px;">Pending Confirmation</span>
+                  <div style="font-size:0.8rem;color:var(--slate);margin-top:3px;">
+                    ${esc(disp.universityName || disp.universityShortName)} &bull;
+                    <span style="font-family:monospace;color:var(--primary-dark);">Adm: ${esc(disp.admissionNo || 'N/A')}</span>
+                    ${disp.studentEmail ? ` &bull; <span style="color:var(--azure);">${esc(disp.studentEmail)}</span>` : ''}
+                  </div>
+                </div>
+                <button type="button" class="btn-admin-primary" onclick="adminConfirmDispatch('${esc(disp.id)}')">✓ Confirm Enrollment</button>
+              </div>
+            `).join('')}
+          </div>
+        ` : `
+          <p class="panel-sub" style="margin:4px 0 0;">
+            No pending student applications right now. When a student submits <strong>Join AFOSTECH (Student Sign Up)</strong>, their card and <strong>Confirm Enrollment</strong> button will appear right here.
+            You can also approve or promote any App user directly in <button type="button" class="btn-admin-outline btn-admin-sm" style="margin-left:4px;" onclick="switchAdminSection('users')">👥 Users &amp; Rights</button>.
+          </p>
+        `}
+      </div>
+
       <div class="admin-panel">
         <div class="panel-header">
-          <div><h3>Institutional Student Enrollment Prompts</h3><span class="panel-sub">Confirm bona fide student admission to activate AFOSTECH member accounts</span></div>
+          <div><h3>All Institutional Verification Prompts (${dispatches.length})</h3><span class="panel-sub">Complete enrollment &amp; verification log</span></div>
         </div>
         <div class="table-wrap">
           <table class="admin-table">
-            <thead><tr><th>Student &amp; Admission No.</th><th>Campus &amp; Registrar</th><th>Purpose</th><th>Status</th><th>Action</th></tr></thead>
+            <thead><tr><th>Student &amp; Action</th><th>Campus &amp; Registrar</th><th>Purpose</th></tr></thead>
             <tbody>
-              ${(d.verificationDispatches || []).map(disp => {
+              ${dispatches.map(disp => {
                 const isV = (disp.status || '').toLowerCase().includes('verified');
                 return `
                   <tr>
-                    <td><strong>${esc(disp.authorName || disp.applicantName)}</strong><br><small style="color:var(--primary-dark);font-family:monospace;">Adm: ${esc(disp.admissionNo)}</small></td>
+                    <td>
+                      <strong>${esc(disp.authorName || disp.applicantName)}</strong><br>
+                      <small style="color:var(--primary-dark);font-family:monospace;">Adm: ${esc(disp.admissionNo)}</small>
+                      <div style="margin-top:6px;">
+                        ${!isV
+                          ? `<button type="button" class="btn-admin-primary btn-admin-sm" onclick="adminConfirmDispatch('${esc(disp.id)}')">✓ Confirm Enrollment</button>`
+                          : `<span class="status-pill ok">✓ Verified &amp; Active</span>`}
+                      </div>
+                    </td>
                     <td><strong>${esc(disp.universityName)}</strong><br><small style="color:var(--azure);">${esc(disp.recipientEmail)}</small></td>
                     <td>${esc(disp.projectTitle || disp.purpose || 'Enrollment')}</td>
-                    <td><span class="status-pill ${isV ? 'ok' : 'warn'}">${isV ? 'Verified' : 'Pending'}</span></td>
-                    <td>${!isV ? `<button type="button" class="btn-admin-primary btn-admin-sm" onclick="adminConfirmDispatch('${esc(disp.id)}')">Confirm Enrollment</button>` : '<span style="color:var(--primary-dark);font-weight:800;">✓ Active</span>'}</td>
                   </tr>
                 `;
-              }).join('') || '<tr><td colspan="5">No verification prompts.</td></tr>'}
+              }).join('') || '<tr><td colspan="3">No verification prompts.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -459,7 +499,10 @@ function renderAdminSection() {
                 <tr>
                   <td><strong>${esc(acc.name)}</strong><br><small style="color:var(--primary-dark);font-weight:700;">${esc(acc.profession)}</small></td>
                   <td>${esc(acc.email)}<br><small style="color:var(--muted);">${esc(acc.phone || 'No phone')}</small></td>
-                  <td><span class="status-pill ${acc.isAFOSTECHLinked ? 'ok' : 'info'}">${acc.isAFOSTECHLinked ? 'Linked AFOSTECH Member' : 'Community User'}</span></td>
+                  <td>
+                    <span class="status-pill ${acc.isAFOSTECHLinked ? 'ok' : 'info'}">${acc.isAFOSTECHLinked ? 'Linked AFOSTECH Member' : 'Community User'}</span>
+                    ${!acc.isAFOSTECHLinked && viewerHasRight('admin') && acc.email ? `<div style="margin-top:6px;"><button type="button" class="btn-admin-outline btn-admin-sm" onclick="openUserRightsModal('email:${esc(acc.email.toLowerCase())}')">Assign Role / Link →</button></div>` : ''}
+                  </td>
                 </tr>
               `).join('') || '<tr><td colspan="3">No app accounts registered yet.</td></tr>'}
             </tbody>
