@@ -152,11 +152,36 @@ function getMainPortalUrl() {
   return '../AFOSTECH/index.html';
 }
 
+function hasLocalFeedAppInstalledFlag() {
+  try {
+    if (localStorage.getItem('afostech_feed_app_installed') === '1') return true;
+  } catch (e) {}
+  return false;
+}
+
+function markFeedAppInstalledLocally() {
+  try {
+    localStorage.setItem('afostech_feed_app_installed', '1');
+  } catch (e) {}
+  const portalLink = document.getElementById('openMainPortalLink');
+  if (portalLink) portalLink.href = getMainPortalNavUrl();
+}
+
+function getMainPortalNavUrl() {
+  const base = getMainPortalUrl();
+  if (!AppState.isAppInstalled && !hasLocalFeedAppInstalledFlag()) return base;
+  const sep = base.includes('?') ? '&' : '?';
+  return `${base}${sep}app_installed=1`;
+}
+
 function buildJoinAfostechUrl() {
   const baseUrl = getMainPortalUrl();
   const params = new URLSearchParams();
   params.set('action', 'register');
   params.set('fromApp', '1');
+  if (AppState.isAppInstalled || hasLocalFeedAppInstalledFlag()) {
+    params.set('app_installed', '1');
+  }
   if (AppState.appUser) {
     const u = AppState.appUser;
     if (u.name) params.set('name', u.name);
@@ -285,7 +310,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch (e) {}
 
   const portalLink = document.getElementById('openMainPortalLink');
-  if (portalLink) portalLink.href = getMainPortalUrl();
+  if (portalLink) portalLink.href = getMainPortalNavUrl();
 
   registerServiceWorkerAndInstallHooks();
   loadMarketplaceCart();
@@ -362,7 +387,7 @@ async function bootstrapAppData() {
       AppState.upvotedIds = new Set(data.upvotedIds || []);
       AppState.messages = data.messages || [];
       const portalLink = document.getElementById('openMainPortalLink');
-      if (portalLink) portalLink.href = getMainPortalUrl();
+      if (portalLink) portalLink.href = getMainPortalNavUrl();
       await flushOfflineSyncQueue();
       syncAllUI();
       return;
@@ -2442,7 +2467,7 @@ function renderPortalSubView() {
           <h2>AFOSTECH Inter-University Hub</h2>
           <p>Access live campus standings, verified student inventors on the Board of Honour, pitch cup news, and partner universities directly in this app.</p>
         </div>
-        <a href="${escapeHtml(getMainPortalUrl())}" class="btn-outline" style="background:white;text-decoration:none;">Open Full Web Portal ↗</a>
+        <a href="${escapeHtml(getMainPortalNavUrl())}" class="btn-outline" style="background:white;text-decoration:none;">Open Full Web Portal ↗</a>
       </div>
       <div class="portal-stats-grid">
         <div class="portal-stat-box"><div class="portal-stat-num">${AppState.universities.length}</div><div class="portal-stat-label">Universities</div></div>
@@ -3057,6 +3082,9 @@ function isStandaloneMode() {
 
 function registerServiceWorkerAndInstallHooks() {
   AppState.isAppInstalled = isStandaloneMode();
+  if (AppState.isAppInstalled) {
+    markFeedAppInstalledLocally();
+  }
   AppState.isInternetOnline = typeof navigator !== 'undefined' ? navigator.onLine !== false : true;
 
   if (isHttpOrigin() && typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.register) {
@@ -3073,6 +3101,7 @@ function registerServiceWorkerAndInstallHooks() {
     window.addEventListener('appinstalled', () => {
       AppState.deferredInstallPrompt = null;
       AppState.isAppInstalled = true;
+      markFeedAppInstalledLocally();
       syncInstallUI();
       showToast('✅ AFOSTECH Food Feed App installed!');
     });
@@ -3298,6 +3327,8 @@ async function promptNativeInstall() {
       const choice = await AppState.deferredInstallPrompt.userChoice;
       if (choice && choice.outcome === 'accepted') {
         AppState.deferredInstallPrompt = null;
+        AppState.isAppInstalled = true;
+        markFeedAppInstalledLocally();
         syncInstallUI();
         closeModal();
         showToast('📲 Installing AFOSTECH Food Feed App...');
@@ -3327,6 +3358,7 @@ async function downloadPortableFeedApp() {
       if (resp.ok) {
         const blob = await resp.blob();
         triggerBlobDownload(blob, 'AFOSTECH-FoodFeed-App.html');
+        markFeedAppInstalledLocally();
         showToast('📦 Downloaded AFOSTECH-FoodFeed-App.html!');
         return;
       }
@@ -3396,6 +3428,7 @@ async function downloadPortableFeedApp() {
 
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     triggerBlobDownload(blob, 'AFOSTECH-FoodFeed-App.html');
+    markFeedAppInstalledLocally();
     showToast('📦 Downloaded offline AFOSTECH-FoodFeed-App.html!');
   } catch (err) {
     showToast('⚠️ Download failed: ' + err.message);

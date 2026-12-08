@@ -30,11 +30,8 @@
       </div>
 
       <div class="utility-right">
-        <!-- Easy Shortcut & Download for Phone App (Food Feed + Marketplace) -->
-        <button type="button" class="btn-utility app-shortcut" onclick="openFoodFeedApp('feed')" title="Open AFOSTECH Food Feed &amp; Marketplace App">
-          📱 Open App
-        </button>
-        <button type="button" class="btn-utility" onclick="openFoodFeedAppDownload()" title="Download or Install AFOSTECH Food Feed App to Phone/PC">
+        <!-- Merged App Action (Download App until installed/downloaded, then Open App) -->
+        <button type="button" id="utilityAppActionBtn" class="btn-utility" onclick="handleMergedAppAction()" title="Download or Install AFOSTECH Food Feed App to Phone/PC">
           ⬇️ Download App
         </button>
 
@@ -110,8 +107,8 @@
 
       <!-- Submit Innovation Action Button + App Shortcut + Mobile Sections Trigger -->
       <div class="nav-action-wrapper">
-        <button type="button" class="nav-app-shortcut-btn" onclick="openFoodFeedApp('feed')" title="Launch AFOSTECH Food Feed &amp; Marketplace App">
-          <span>📱</span> App
+        <button type="button" id="navAppShortcutBtn" class="nav-app-shortcut-btn" onclick="handleMergedAppAction()" title="Download AFOSTECH Food Feed &amp; Marketplace App">
+          <span>⬇️</span> Download
         </button>
         <button class="submit-btn-nav js-open-submit" id="navSubmitBtn" title="Innovator member access required">
           <span>🔒</span> Submit

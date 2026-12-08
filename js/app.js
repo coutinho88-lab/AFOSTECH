@@ -163,11 +163,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (savedToken) AppState.authToken = savedToken;
   } catch (e) {}
   setupEventListeners();
+  syncPortalAppButtons();
+  initPortalAppInstallListeners();
   await loadStoredData();
   renderApp();
 
   // Deep-link handling from Food Feed App (?action=register&fromApp=1&... or ?action=signin)
   const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('app_installed') === '1') {
+    markFeedAppInstalled();
+  }
   const action = urlParams.get('action');
   await captureAppJoinHandoff(urlParams);
   if ((action === 'register' || action === 'signin') && !AppState.currentUser) {
@@ -3847,6 +3852,77 @@ async function navigateToFoodFeedApp(qs, fallbackProjectId = null) {
     }
   }
   showToast('📱 Publish the AFOSTECH-FoodFeed repository to GitHub Pages at /AFOSTECH-FoodFeed/ to launch the standalone app from here.');
+}
+
+const FEED_APP_INSTALLED_KEY = 'afostech_feed_app_installed';
+
+function hasFeedAppInstalled() {
+  try {
+    if (localStorage.getItem(FEED_APP_INSTALLED_KEY) === '1') return true;
+  } catch (e) {}
+  try {
+    if ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true) {
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+function markFeedAppInstalled() {
+  try {
+    localStorage.setItem(FEED_APP_INSTALLED_KEY, '1');
+  } catch (e) {}
+  syncPortalAppButtons();
+}
+
+function syncPortalAppButtons() {
+  const installed = hasFeedAppInstalled();
+  const utilBtn = document.getElementById('utilityAppActionBtn');
+  if (utilBtn) {
+    if (installed) {
+      utilBtn.classList.add('app-shortcut');
+      utilBtn.innerHTML = '📱 Open App';
+      utilBtn.title = 'Open AFOSTECH Food Feed & Marketplace App';
+    } else {
+      utilBtn.classList.remove('app-shortcut');
+      utilBtn.innerHTML = '⬇️ Download App';
+      utilBtn.title = 'Download or Install AFOSTECH Food Feed App to Phone/PC';
+    }
+  }
+  const navBtn = document.getElementById('navAppShortcutBtn');
+  if (navBtn) {
+    if (installed) {
+      navBtn.innerHTML = '<span>📱</span> Open App';
+      navBtn.title = 'Open AFOSTECH Food Feed & Marketplace App';
+    } else {
+      navBtn.innerHTML = '<span>⬇️</span> Download';
+      navBtn.title = 'Download AFOSTECH Food Feed & Marketplace App';
+    }
+  }
+}
+
+function initPortalAppInstallListeners() {
+  window.addEventListener('appinstalled', () => markFeedAppInstalled());
+  window.addEventListener('pageshow', () => syncPortalAppButtons());
+  window.addEventListener('focus', () => syncPortalAppButtons());
+  window.addEventListener('storage', (e) => {
+    if (!e || e.key === FEED_APP_INSTALLED_KEY) syncPortalAppButtons();
+  });
+  if (typeof navigator !== 'undefined' && typeof navigator.getInstalledRelatedApps === 'function') {
+    navigator.getInstalledRelatedApps()
+      .then((apps) => {
+        if (Array.isArray(apps) && apps.length > 0) markFeedAppInstalled();
+      })
+      .catch(() => {});
+  }
+}
+
+async function handleMergedAppAction() {
+  if (hasFeedAppInstalled()) {
+    await openFoodFeedApp('feed');
+  } else {
+    await openFoodFeedAppDownload();
+  }
 }
 
 async function openFoodFeedApp(tab = 'feed') {
