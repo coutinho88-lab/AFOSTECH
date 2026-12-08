@@ -486,7 +486,7 @@
           <!-- Video Upload / URL -->
           <div id="feedVideoInputGroup" class="media-upload-box" style="display: none;">
             <label class="form-label">🎥 Video Clip Upload (MP4 / WebM) or Link</label>
-            <input type="file" id="feedVideoFile" class="form-control" accept="video/mp4,video/webm,video/quicktime" onchange="handleFeedVideoUpload(this)">
+            <input type="file" id="feedVideoFile" class="form-control" accept="video/*" onchange="handleFeedVideoUpload(this)">
             <div class="preset-row">
               <input type="text" id="feedVideoUrl" class="form-control" placeholder="Or paste video / demo clip URL">
               <input type="text" id="feedVideoDuration" class="form-control" style="max-width: 90px;" placeholder="01:30" value="01:30">

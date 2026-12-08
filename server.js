@@ -23,8 +23,13 @@ const MIME_TYPES = {
   '.webp': 'image/webp',
   '.gif': 'image/gif',
   '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
   '.webm': 'video/webm',
   '.mov': 'video/quicktime',
+  '.3gp': 'video/3gpp',
+  '.ogv': 'video/ogg',
+  '.ogg': 'video/ogg',
+  '.mkv': 'video/x-matroska',
   '.webmanifest': 'application/manifest+json',
   '.pdf': 'application/pdf',
   '.doc': 'application/msword',
@@ -639,7 +644,14 @@ function mapDispatchRow(d) {
 
 function applyCorsHeaders(req, res) {
   const origin = req.headers.origin;
-  if (origin && (/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.)(:\d+)?$/i.test(origin) || origin.includes('github.io') || origin === 'null')) {
+  const allowedExtra = (process.env.ALLOWED_ORIGIN || '').trim();
+  const isTrustedOrigin = origin && (
+    /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.)(:\d+)?$/i.test(origin) ||
+    /\.(github\.io|onrender\.com|up\.railway\.app|fly\.dev|koyeb\.app|vercel\.app|netlify\.app)$/i.test(origin.replace(/^https?:\/\//i, '').split('/')[0]) ||
+    (allowedExtra && origin === allowedExtra) ||
+    origin === 'null'
+  );
+  if (isTrustedOrigin) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
   } else {
@@ -647,7 +659,8 @@ function applyCorsHeaders(req, res) {
   }
   res.setHeader('Access-Control-Allow-Private-Network', 'true');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Range');
+  res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges, Content-Length');
   res.setHeader('Vary', 'Origin');
 }
 
@@ -661,7 +674,7 @@ function sendJson(res, status, data, headers = {}) {
   res.end(payload);
 }
 
-function readJsonBody(req, maxBytes = 25 * 1024 * 1024) {
+function readJsonBody(req, maxBytes = 35 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
@@ -703,8 +716,12 @@ function saveBase64File(dataUrl, subdir, baseName, uploadsRoot = UPLOADS_DIR) {
     'image/gif': '.gif',
     'image/svg+xml': '.svg',
     'video/mp4': '.mp4',
+    'video/x-m4v': '.mp4',
     'video/webm': '.webm',
     'video/quicktime': '.mov',
+    'video/3gpp': '.3gp',
+    'video/ogg': '.ogv',
+    'video/x-matroska': '.mkv',
     'application/pdf': '.pdf',
     'application/msword': '.doc',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx'
@@ -719,7 +736,7 @@ function saveBase64File(dataUrl, subdir, baseName, uploadsRoot = UPLOADS_DIR) {
   return `/uploads/${subdir}/${fileName}`;
 }
 
-function serveStaticFile(res, baseDir, relPath) {
+function serveStaticFile(res, baseDir, relPath, req = null) {
   const safePath = path.normalize(relPath).replace(/^(\.\.[/\\])+/, '');
   let absPath = path.join(baseDir, safePath);
   if (!absPath.startsWith(baseDir)) {
@@ -733,13 +750,57 @@ function serveStaticFile(res, baseDir, relPath) {
   if (!fs.existsSync(absPath) || !fs.statSync(absPath).isFile()) {
     return false;
   }
+  const stat = fs.statSync(absPath);
+  const total = stat.size;
   const ext = path.extname(absPath).toLowerCase();
   const mime = MIME_TYPES[ext] || 'application/octet-stream';
-  const headers = { 'Content-Type': mime };
+  const headers = {
+    'Content-Type': mime,
+    'Accept-Ranges': 'bytes'
+  };
   if (path.basename(absPath) === 'sw.js' || ext === '.webmanifest') {
     headers['Cache-Control'] = 'no-cache';
   }
+
+  const rangeHeader = req && req.headers && req.headers.range;
+  if (rangeHeader && /^bytes=/i.test(rangeHeader) && total > 0) {
+    const parts = rangeHeader.replace(/^bytes=/i, '').split(',')[0].trim().split('-');
+    let start = parts[0] === '' ? NaN : Number.parseInt(parts[0], 10);
+    let end = parts[1] === '' ? NaN : Number.parseInt(parts[1], 10);
+
+    if (Number.isNaN(start) && !Number.isNaN(end)) {
+      start = Math.max(0, total - end);
+      end = total - 1;
+    } else if (!Number.isNaN(start) && Number.isNaN(end)) {
+      end = total - 1;
+    }
+
+    if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || end >= total || start > end) {
+      res.writeHead(416, { 'Content-Range': `bytes */${total}` });
+      res.end();
+      return true;
+    }
+
+    const chunkSize = (end - start) + 1;
+    res.writeHead(206, {
+      ...headers,
+      'Content-Range': `bytes ${start}-${end}/${total}`,
+      'Content-Length': chunkSize
+    });
+    if (req && req.method === 'HEAD') {
+      res.end();
+      return true;
+    }
+    fs.createReadStream(absPath, { start, end }).pipe(res);
+    return true;
+  }
+
+  headers['Content-Length'] = total;
   res.writeHead(200, headers);
+  if (req && req.method === 'HEAD') {
+    res.end();
+    return true;
+  }
   fs.createReadStream(absPath).pipe(res);
   return true;
 }
@@ -754,7 +815,10 @@ function buildPortableFoodFeedHtml(req = null) {
   let html = fs.readFileSync(indexPath, 'utf8');
   html = html.replace(/<link[^>]*rel="manifest"[^>]*>\s*/i, () => '');
 
-  const hostHeader = req && req.headers && req.headers.host ? `http://${req.headers.host}` : '';
+  const fwdProto = req && req.headers && req.headers['x-forwarded-proto']
+    ? String(req.headers['x-forwarded-proto']).split(',')[0].trim()
+    : 'http';
+  const hostHeader = req && req.headers && req.headers.host ? `${fwdProto}://${req.headers.host}` : '';
   const hints = {
     downloadedFrom: hostHeader,
     candidates: [...new Set([
@@ -2608,19 +2672,19 @@ function createAppServer(options = {}) {
       // ------------------------------------------------------------------
       if (pathname.startsWith('/uploads/')) {
         const relUpload = pathname.slice('/uploads/'.length);
-        if (serveStaticFile(res, uploadsDir, relUpload)) return;
+        if (serveStaticFile(res, uploadsDir, relUpload, req)) return;
       }
 
       if (pathname.startsWith('/foodfeed-app/')) {
         const rel = pathname.slice('/foodfeed-app/'.length) || 'index.html';
         if (fs.existsSync(FOODFEED_SIBLING_DIR)) {
-          if (serveStaticFile(res, FOODFEED_SIBLING_DIR, rel)) return;
+          if (serveStaticFile(res, FOODFEED_SIBLING_DIR, rel, req)) return;
         }
         const bundledFeedDir = path.join(ROOT_DIR, 'foodfeed-app');
         if (fs.existsSync(bundledFeedDir)) {
-          if (serveStaticFile(res, bundledFeedDir, rel)) return;
+          if (serveStaticFile(res, bundledFeedDir, rel, req)) return;
         }
-        if (serveStaticFile(res, ROOT_DIR, rel)) return;
+        if (serveStaticFile(res, ROOT_DIR, rel, req)) return;
         res.writeHead(404);
         res.end('AFOSTECH-FoodFeed folder not found');
         return;
@@ -2629,11 +2693,11 @@ function createAppServer(options = {}) {
       if (options.primaryApp === 'foodfeed' && fs.existsSync(FOODFEED_SIBLING_DIR)) {
         if (pathname.startsWith('/portal/')) {
           const relPortal = pathname.slice('/portal/'.length) || 'index.html';
-          if (serveStaticFile(res, ROOT_DIR, relPortal)) return;
+          if (serveStaticFile(res, ROOT_DIR, relPortal, req)) return;
         }
         const relFeed = pathname === '/' ? 'index.html' : pathname.slice(1);
-        if (serveStaticFile(res, FOODFEED_SIBLING_DIR, relFeed)) return;
-        if (serveStaticFile(res, ROOT_DIR, relFeed)) return;
+        if (serveStaticFile(res, FOODFEED_SIBLING_DIR, relFeed, req)) return;
+        if (serveStaticFile(res, ROOT_DIR, relFeed, req)) return;
         res.writeHead(404);
         res.end('Not Found');
         return;
@@ -2642,7 +2706,7 @@ function createAppServer(options = {}) {
       const relStatic = pathname === '/'
         ? 'index.html'
         : (pathname === '/admin' ? 'admin.html' : pathname.slice(1));
-      if (serveStaticFile(res, ROOT_DIR, relStatic)) return;
+      if (serveStaticFile(res, ROOT_DIR, relStatic, req)) return;
 
       res.writeHead(404);
       res.end('Not Found');

@@ -601,6 +601,8 @@ function switchAppTab(tabName) {
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
 
+  if (tabName !== 'feed') pauseAllFeedVideos();
+
   if (tabName === 'feed') renderFeed();
   else if (tabName === 'marketplace') renderMarketplaceView();
   else if (tabName === 'innovations') renderInnovationsView();
@@ -819,6 +821,98 @@ function renderFeed() {
   }
 
   container.innerHTML = posts.map(createFeedPostCardHTML).join('');
+  setupLiveFeedVideos();
+}
+
+function pauseAllFeedVideos(exceptVideo = null) {
+  document.querySelectorAll('.feed-live-video').forEach((vid) => {
+    if (vid !== exceptVideo && !vid.paused) {
+      try { vid.pause(); } catch (e) {}
+    }
+  });
+}
+
+function toggleFeedVideoMute(btn) {
+  const wrap = btn && btn.closest('.feed-live-video-wrap');
+  const vid = wrap && wrap.querySelector('video.feed-live-video');
+  if (!vid) return;
+  vid.muted = !vid.muted;
+  btn.textContent = vid.muted ? '🔇' : '🔊';
+  btn.title = vid.muted ? 'Tap for sound' : 'Mute sound';
+  if (vid.paused) {
+    vid.dataset.userPaused = '0';
+    pauseAllFeedVideos(vid);
+    vid.play().catch(() => {});
+  }
+}
+
+function setupLiveFeedVideos() {
+  if (AppState.videoObserver) {
+    try { AppState.videoObserver.disconnect(); } catch (e) {}
+    AppState.videoObserver = null;
+  }
+
+  const videos = Array.from(document.querySelectorAll('.feed-live-video'));
+  if (!videos.length) return;
+
+  if (!AppState._videoVisibilityBound) {
+    AppState._videoVisibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) pauseAllFeedVideos();
+    });
+  }
+
+  videos.forEach((vid) => {
+    const wrap = vid.closest('.feed-live-video-wrap');
+    const muteBtn = wrap && wrap.querySelector('.feed-video-mute-btn');
+    vid.addEventListener('play', () => {
+      if (wrap) wrap.classList.add('is-playing');
+      vid.dataset.userPaused = '0';
+      pauseAllFeedVideos(vid);
+    });
+    vid.addEventListener('pause', () => {
+      if (wrap) wrap.classList.remove('is-playing');
+      if (vid.dataset.autoPausing === '1') {
+        vid.dataset.autoPausing = '0';
+      } else {
+        vid.dataset.userPaused = '1';
+      }
+    });
+    vid.addEventListener('volumechange', () => {
+      if (muteBtn) {
+        muteBtn.textContent = vid.muted ? '🔇' : '🔊';
+        muteBtn.title = vid.muted ? 'Tap for sound' : 'Mute sound';
+      }
+    });
+  });
+
+  if (typeof IntersectionObserver !== 'function') return;
+
+  AppState.videoObserver = new IntersectionObserver((entries) => {
+    if (AppState.currentTab !== 'feed' || document.hidden) return;
+    entries.forEach((entry) => {
+      const vid = entry.target;
+      if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
+        if (vid.dataset.userPaused === '1') return;
+        pauseAllFeedVideos(vid);
+        const playPromise = vid.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            vid.muted = true;
+            vid.play().catch(() => {});
+          });
+        }
+      } else if (!entry.isIntersecting || entry.intersectionRatio < 0.3) {
+        if (!vid.paused) {
+          vid.dataset.autoPausing = '1';
+          try { vid.pause(); } catch (e) {}
+        }
+        vid.dataset.userPaused = '0';
+      }
+    });
+  }, { threshold: [0, 0.25, 0.5, 0.75] });
+
+  videos.forEach((vid) => AppState.videoObserver.observe(vid));
 }
 
 function createFeedPostCardHTML(p) {
@@ -831,7 +925,14 @@ function createFeedPostCardHTML(p) {
     : escapeHtml(initials);
 
   const resolvedMedia = resolveMediaUrl(p.mediaUrl);
-  const isVideoFile = resolvedMedia && (/\.(mp4|webm|mov)(\?.*)?$/i.test(resolvedMedia) || resolvedMedia.startsWith('data:video/'));
+  const isVideoFile = Boolean(
+    resolvedMedia && (
+      /\.(mp4|m4v|webm|mov|3gp|ogv|ogg|mkv)(\?.*)?$/i.test(resolvedMedia) ||
+      resolvedMedia.startsWith('data:video/') ||
+      resolvedMedia.startsWith('blob:') ||
+      resolvedMedia.includes('/uploads/videos/')
+    )
+  );
 
   let mediaHTML = '';
   if (p.mediaType === 'image' && resolvedMedia) {
@@ -844,7 +945,11 @@ function createFeedPostCardHTML(p) {
   } else if (p.mediaType === 'video' && resolvedMedia) {
     mediaHTML = isVideoFile ? `
       <div class="feed-media-box">
-        <video src="${escapeHtml(resolvedMedia)}" controls playsinline preload="metadata"></video>
+        <div class="feed-live-video-wrap">
+          <video class="feed-live-video" data-post-id="${escapeHtml(p.id)}" src="${escapeHtml(resolvedMedia)}" controls muted loop playsinline webkit-playsinline preload="auto"></video>
+          <span class="feed-video-live-badge">▶ Live</span>
+          <button type="button" class="feed-video-mute-btn" onclick="toggleFeedVideoMute(this)" aria-label="Toggle video sound" title="Tap for sound">🔇</button>
+        </div>
         ${p.mediaCaption ? `<div class="feed-media-caption">🎥 ${escapeHtml(p.mediaCaption)}</div>` : ''}
       </div>
     ` : `

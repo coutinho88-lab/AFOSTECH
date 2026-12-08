@@ -3,10 +3,12 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const DB_DIR = path.join(__dirname);
+const DATA_ROOT = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : null;
+const DB_DIR = DATA_ROOT || path.join(__dirname);
 const DB_PATH = path.join(DB_DIR, 'afostech.db');
-const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
+const UPLOADS_DIR = DATA_ROOT ? path.join(DATA_ROOT, 'uploads') : path.join(__dirname, '..', 'uploads');
 
+fs.mkdirSync(DB_DIR, { recursive: true });
 ['images', 'letters', 'theses', 'dissertations', 'avatars', 'videos'].forEach(sub => {
   fs.mkdirSync(path.join(UPLOADS_DIR, sub), { recursive: true });
 });

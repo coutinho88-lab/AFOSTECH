@@ -327,6 +327,16 @@ test('Phone App supports public account creation, profile editing, feed media+ca
   assert.ok(postRes.json.post.mediaUrl.startsWith('/uploads/videos/'));
   const createdPostId = postRes.json.post.id;
 
+  // Verify uploaded video supports HTTP Range streaming (206 Partial Content) for smooth playback & seeking
+  const vidRangeRes = await fetch(`${baseUrl}${postRes.json.post.mediaUrl}`, {
+    headers: { Range: 'bytes=0-7' }
+  });
+  assert.equal(vidRangeRes.status, 206);
+  assert.equal(vidRangeRes.headers.get('accept-ranges'), 'bytes');
+  assert.ok((vidRangeRes.headers.get('content-range') || '').startsWith('bytes 0-7/'));
+  const vidChunk = await vidRangeRes.arrayBuffer();
+  assert.equal(vidChunk.byteLength, 8);
+
   const commRes = await api(`/api/feed/posts/${createdPostId}/comments`, {
     method: 'POST',
     body: JSON.stringify({ authorName: 'Alex Kim', authorProfession: 'Food Technologist', text: 'Great viscosity profile!' })

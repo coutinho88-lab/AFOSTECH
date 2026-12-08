@@ -906,10 +906,60 @@ button, input, select, textarea {
 
 .feed-media-box img,
 .feed-media-box video {
+  display: block;
   width: 100%;
-  max-height: 360px;
-  object-fit: cover;
+  max-height: 420px;
+  object-fit: contain;
   background: #0f172a;
+}
+
+.feed-live-video-wrap {
+  position: relative;
+  background: #0f172a;
+}
+
+.feed-video-live-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.feed-live-video-wrap.is-playing .feed-video-live-badge {
+  opacity: 1;
+  background: rgba(5, 150, 105, 0.88);
+  color: #ffffff;
+}
+
+.feed-video-mute-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.feed-video-mute-btn:hover {
+  background: rgba(15, 23, 42, 0.9);
 }
 
 .feed-media-caption {
